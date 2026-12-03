@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.taskboard.dto.CreateTaskRequest;
 import com.taskboard.dto.LabelResponse;
+import com.taskboard.dto.MoveTaskRequest;
 import com.taskboard.dto.TaskResponse;
 import com.taskboard.service.BoardNotFoundException;
 import com.taskboard.service.InvalidTaskInputException;
@@ -351,5 +352,46 @@ class TaskControllerTest {
         mockMvc.perform(delete("/api/tasks/abc"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_ID"));
+    }
+
+    @Test
+    @DisplayName("置き場所の変更は 200 と、動かしたあとのタスクを返す")
+    void moveTaskReturns200() throws Exception {
+        TaskResponse moved = new TaskResponse(3L, 1L, "doing", 1, "会議の資料をまとめる", null,
+                false, null, null, List.of());
+        when(taskService.move(3L, new MoveTaskRequest("doing", 1))).thenReturn(moved);
+
+        mockMvc.perform(put("/api/tasks/3/position")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"doing\",\"position\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("doing"))
+                .andExpect(jsonPath("$.data.position").value(1));
+    }
+
+    @Test
+    @DisplayName("置き場所の変更で、タスクがなければ 404、中身が正しくなければ 400 を返す")
+    void moveTaskReturnsErrors() throws Exception {
+        when(taskService.move(eq(9999L), any())).thenThrow(new TaskNotFoundException(9999L));
+        when(taskService.move(eq(3L), any()))
+                .thenThrow(new InvalidTaskInputException("置く位置の値が正しくありません"));
+
+        mockMvc.perform(put("/api/tasks/9999/position")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"doing\",\"position\":0}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("TASK_NOT_FOUND"));
+        mockMvc.perform(put("/api/tasks/3/position")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"doing\",\"position\":-1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.message").value("置く位置の値が正しくありません"));
+        mockMvc.perform(put("/api/tasks/3/position")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"position\":\"abc\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_BODY"));
     }
 }

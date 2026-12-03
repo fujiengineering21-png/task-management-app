@@ -79,7 +79,8 @@ record TaskInput(
         return raw;
     }
 
-    private static TaskStatus status(String raw) {
+    /** カラムの値をチェックして取り出す。置き場所の変更（D&D）でも同じチェックを使う。 */
+    static TaskStatus status(String raw) {
         if (raw == null) {
             throw new InvalidTaskInputException("カラムを選んでください");
         }

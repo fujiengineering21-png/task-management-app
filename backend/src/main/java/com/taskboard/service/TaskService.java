@@ -1,6 +1,7 @@
 package com.taskboard.service;
 
 import com.taskboard.dto.CreateTaskRequest;
+import com.taskboard.dto.MoveTaskRequest;
 import com.taskboard.dto.TaskResponse;
 import com.taskboard.entity.Board;
 import com.taskboard.entity.Label;
@@ -9,6 +10,7 @@ import com.taskboard.entity.TaskStatus;
 import com.taskboard.repository.BoardRepository;
 import com.taskboard.repository.LabelRepository;
 import com.taskboard.repository.TaskRepository;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -140,16 +142,73 @@ public class TaskService {
         closeGaps(boardId, status, taskId);
     }
 
-    /** カラムに残ったタスクの順番を、上から 0・1・2… に振り直す。番号が変わるものだけ書き換える。 */
-    private void closeGaps(Long boardId, TaskStatus status, Long removedTaskId) {
-        List<Task> rest = taskRepository.findAllInColumn(boardId, status).stream()
-                .filter(task -> !task.getId().equals(removedTaskId))
-                .toList();
-        for (int i = 0; i < rest.size(); i++) {
-            if (rest.get(i).getPosition() != i) {
-                rest.get(i).changePosition(i);
+    /**
+     * タスクの置き場所（カラムと順番）を変える（D&D：F-20・F-21）。タイトルなどほかの項目は変えない。
+     * 順番：中身のチェック → タスクのボードを調べる → ボードをロック → タスクを読み直す
+     * → 移動元から抜く → 移動先の position 番目に差し込む → 移動元と移動先を 0 から振り直す。
+     * position が移動先の件数より大きいときは、いちばん下に置く。
+     *
+     * @throws InvalidTaskInputException 中身が正しくない
+     * @throws TaskNotFoundException     タスクがない（ほかの人が削除した）
+     */
+    @Transactional
+    public TaskResponse move(Long taskId, MoveTaskRequest request) {
+        TaskStatus to = TaskInput.status(request.status());
+        int requested = movePosition(request.position());
+        Long boardId = taskRepository.findBoardIdById(taskId)
+                .orElseThrow(() -> new TaskNotFoundException(taskId));
+        boardRepository.findByIdForUpdate(boardId).orElseThrow(() -> new TaskNotFoundException(taskId));
+        Task task = taskRepository.findWithLabelsById(taskId)
+                .orElseThrow(() -> new TaskNotFoundException(taskId));
+
+        TaskStatus from = task.getStatus();
+        List<Task> target = new ArrayList<>(othersInColumn(boardId, to, taskId));
+        target.add(Math.min(requested, target.size()), task);
+        // 先に移動元の残りを取り出しておく（このあと task のカラムを書き換えるため）
+        List<Task> source = from == to ? List.of() : othersInColumn(boardId, from, taskId);
+
+        for (int i = 0; i < target.size(); i++) {
+            Task item = target.get(i);
+            if (item == task) {
+                task.moveTo(to, i);
+            } else if (item.getPosition() != i) {
+                item.changePosition(i);
             }
         }
+        renumber(source);
+        return TaskResponse.from(task);
+    }
+
+    /** 置く位置をチェックして取り出す。ない・マイナスなら InvalidTaskInputException。 */
+    private static int movePosition(Integer raw) {
+        if (raw == null) {
+            throw new InvalidTaskInputException("置く位置を指定してください");
+        }
+        if (raw < 0) {
+            throw new InvalidTaskInputException("置く位置の値が正しくありません");
+        }
+        return raw;
+    }
+
+    /** 1つのカラムのタスクを順番どおりに取り出す。指定したタスク自身は除く。 */
+    private List<Task> othersInColumn(Long boardId, TaskStatus status, Long excludedTaskId) {
+        return taskRepository.findAllInColumn(boardId, status).stream()
+                .filter(task -> !task.getId().equals(excludedTaskId))
+                .toList();
+    }
+
+    /** 並んだ順に 0・1・2… と振り直す。番号が変わるものだけ書き換える。 */
+    private static void renumber(List<Task> tasks) {
+        for (int i = 0; i < tasks.size(); i++) {
+            if (tasks.get(i).getPosition() != i) {
+                tasks.get(i).changePosition(i);
+            }
+        }
+    }
+
+    /** カラムに残ったタスクの順番を、上から 0・1・2… に振り直す。番号が変わるものだけ書き換える。 */
+    private void closeGaps(Long boardId, TaskStatus status, Long removedTaskId) {
+        renumber(othersInColumn(boardId, status, removedTaskId));
     }
 
     /** 番号のラベルを取り出す。そのボードのラベルでない番号が1つでもあれば InvalidTaskInputException。 */
