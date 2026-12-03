@@ -1,7 +1,22 @@
+import type { CSSProperties, PointerEventHandler, ReactNode } from 'react'
 import type { Task } from '../../api/schemas'
 import { PRIORITY_CLASSES, PRIORITY_NAMES } from '../../lib/constants'
 import { formatDue } from '../../lib/formatDue'
 import { LabelChip } from './LabelChip'
+
+/** D&D で動かせるカードにするための部品（Column の useSortable から作る。F-20・F-21） */
+export interface CardDrag {
+  /** カード（li）を dnd-kit に知らせる */
+  attachNode: (element: HTMLElement | null) => void
+  /** ドラッグ中に、ほかのカードがずれて動く見た目 */
+  style: CSSProperties
+  /** カード全体をマウスでつかめるように、押した合図を受け取る */
+  onPointerDown?: PointerEventHandler
+  /** 右はしに置く持ち手（「動かす」ボタン。キーボード用）。Column で作って渡す */
+  handle: ReactNode
+  /** つかまれている間は true（元の場所は薄く残して、落とす場所の目印にする F-22） */
+  isDragging: boolean
+}
 
 interface TaskCardProps {
   task: Task
@@ -9,6 +24,8 @@ interface TaskCardProps {
   currentYear: number
   /** カードを押したとき（編集の小窓を開く F-11）。渡さないと、表示だけのカードになる */
   onOpen?: () => void
+  /** 渡すと D&D で動かせるカードになり、右はしに「動かす」ボタン（キーボード用の持ち手）が出る */
+  drag?: CardDrag
 }
 
 /**
@@ -16,28 +33,32 @@ interface TaskCardProps {
  * onOpen を渡すと、カードの中身がボタンになり、クリックでもキーボード（Enter・Space）でも開ける。
  * あとで置くチェックボックス（R-12）は、ボタンの中に入れない（ボタンの中にボタンは置けないため）。
  */
-export function TaskCard({ task, currentYear, onOpen }: TaskCardProps) {
+export function TaskCard({ task, currentYear, onOpen, drag }: TaskCardProps) {
   return (
     <li
+      ref={drag?.attachNode}
+      style={drag?.style}
+      onPointerDown={drag?.onPointerDown}
       // 編集でカラムが変わったとき、移ったカードを探してカーソルを当てるための目印
       data-task-id={task.id}
-      className={`rounded-lg shadow-sm ring-1 ring-black/5 ${
+      className={`flex rounded-lg shadow-sm ring-1 ring-black/5 ${
         task.completed ? 'bg-card-done opacity-70' : 'bg-white'
-      }`}
+      } ${drag?.isDragging ? 'opacity-40' : ''}`}
     >
       {onOpen ? (
         <button
           type="button"
           onClick={onOpen}
-          className="block w-full cursor-pointer rounded-lg p-2 text-left hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-primary"
+          className="block min-w-0 flex-1 cursor-pointer rounded-lg p-2 text-left hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-primary"
         >
           <CardBody task={task} currentYear={currentYear} />
         </button>
       ) : (
-        <div className="p-2">
+        <div className="min-w-0 flex-1 p-2">
           <CardBody task={task} currentYear={currentYear} />
         </div>
       )}
+      {drag?.handle}
     </li>
   )
 }

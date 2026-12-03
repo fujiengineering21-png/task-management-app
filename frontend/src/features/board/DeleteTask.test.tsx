@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { Task } from '../../api/schemas'
 import { tasksByBoard } from '../../test/fixtures'
 import { fail, ok } from '../../test/handlers'
+import { cardName } from '../../test/cardName'
 import { renderWithClient } from '../../test/renderWithClient'
 import { server } from '../../test/server'
 import { BoardScreen } from './BoardScreen'
@@ -26,7 +27,7 @@ async function openBoard(): Promise<UserEvent> {
 
 /** 「会議の資料をまとめる」（作業中・3番）の編集の小窓を開き、「削除」を押す */
 async function openConfirm(user: UserEvent): Promise<void> {
-  await user.click(screen.getByRole('button', { name: /会議の資料をまとめる/ }))
+  await user.click(screen.getByRole('button', { name: cardName('会議の資料をまとめる') }))
   await user.click(within(editDialog()).getByRole('button', { name: '削除' }))
 }
 
@@ -58,7 +59,7 @@ describe('タスクの削除（F-12・S-04）', () => {
     ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'キャンセル' }))
 
-    await user.click(screen.getByRole('button', { name: /会議の資料をまとめる/ }))
+    await user.click(screen.getByRole('button', { name: cardName('会議の資料をまとめる') }))
     expect(within(editDialog()).getByRole('button', { name: '削除' })).toBeInTheDocument()
   })
 

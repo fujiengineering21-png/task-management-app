@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { z } from 'zod'
 import { ApiError, deleteJson, getJson, postJson, putJson } from './client'
+import { moveTaskInList } from '../lib/moveTask'
 import {
   boardSchema,
   labelSchema,
@@ -15,6 +16,7 @@ import {
   type CreateTaskInput,
   type Label,
   type Task,
+  type TaskStatus,
 } from './schemas'
 
 /** 1つのボードのタスク一覧を覚えておく場所の名前 */
@@ -113,4 +115,58 @@ export function useDeleteTask(boardId: number): UseMutationResult<void, Error, n
       void queryClient.invalidateQueries({ queryKey: boardTasksKey(boardId) })
     },
   })
+}
+
+/** 動かすタスクの番号と、移動先の置き場所（カラムと、上から何番目か） */
+export interface MoveTaskVariables {
+  taskId: number
+  status: TaskStatus
+  position: number
+}
+
+/**
+ * タスクの置き場所を変える（PUT /api/tasks/{taskId}/position。D&D）。返すのは「動かす」関数。
+ * - 呼んだその場で画面の並びを変え、裏でサーバーに送る（R-24）。手を離した描画で、もう新しい並びになるようにする
+ * - 失敗したら onError で知らせる（続けて動かしても、どの失敗も知らせる）
+ * - 失敗したときは元の並びに戻す。ただし、ほかの移動を送っている途中なら戻さず、最後の読み直しに任せる
+ *   （戻すと、その移動まで消えてしまうため）
+ * - 最後の移動が終わったら、サーバーの並びを読み直して、画面とずれないようにする
+ */
+export function useMoveTask(
+  boardId: number,
+  onError: (error: Error) => void,
+): (variables: MoveTaskVariables) => void {
+  const queryClient = useQueryClient()
+  const queryKey = boardTasksKey(boardId)
+  const mutationKey = ['moveTask', boardId]
+  const { mutate } = useMutation({
+    mutationKey,
+    mutationFn: ({ taskId, status, position }: MoveTaskVariables & { previous?: Task[] }) =>
+      putJson(`/api/tasks/${taskId}/position`, { status, position }, taskSchema),
+    onError: (error, { previous }) => {
+      // 送っている途中の移動が自分だけなら、元の並びに戻す
+      if (previous && queryClient.isMutating({ mutationKey }) <= 1) {
+        queryClient.setQueryData(queryKey, previous)
+      }
+      onError(error)
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey }) <= 1) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
+    },
+  })
+
+  return (variables) => {
+    const previous = queryClient.getQueryData<Task[]>(queryKey)
+    // 読み直しの途中なら止める。止めた読み直しで、先に変えた並びが上書きされないように、元に戻さない
+    void queryClient.cancelQueries({ queryKey }, { revert: false })
+    if (previous) {
+      queryClient.setQueryData(
+        queryKey,
+        moveTaskInList(previous, variables.taskId, variables.status, variables.position),
+      )
+    }
+    mutate({ ...variables, previous })
+  }
 }
