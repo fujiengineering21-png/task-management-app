@@ -126,6 +126,11 @@ describe('BoardScreen（ボード画面 S-01）', () => {
       return screen.getByRole('searchbox', { name: 'キーワードで検索' })
     }
 
+    /** 絞り込みの状態を読み上げる場所。D&D の読み上げ用の場所（画面の外）とは別に、ボードの中から探す */
+    function searchStatus(): HTMLElement {
+      return within(screen.getByRole('main')).getByRole('status')
+    }
+
     it('タイトルに含むタスクだけを出し、件数を「表示中／全体」にして、絞り込み中と分かるようにする（R-20・R-21）', async () => {
       const user = userEvent.setup()
       renderWithClient(<BoardScreen />)
@@ -138,7 +143,7 @@ describe('BoardScreen（ボード画面 S-01）', () => {
       expect(screen.getByRole('heading', { name: '未着手 (0/2)' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: '作業中 (1/1)' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: '完了 (0/1)' })).toBeInTheDocument()
-      expect(screen.getByRole('status')).toHaveTextContent('「まとめる」で絞り込み中（全4件中1件）')
+      expect(searchStatus()).toHaveTextContent('「まとめる」で絞り込み中（全4件中1件）')
     })
 
     it('説明に含む文字でも見つかる', async () => {
@@ -149,7 +154,7 @@ describe('BoardScreen（ボード画面 S-01）', () => {
       await user.type(searchBox(), '決定事項')
 
       expect(within(column('作業中')).getByText('会議の資料をまとめる')).toBeInTheDocument()
-      expect(screen.getByRole('status')).toHaveTextContent('（全4件中1件）')
+      expect(searchStatus()).toHaveTextContent('（全4件中1件）')
     })
 
     it('一致するタスクがないときは、0件と分かるように出す', async () => {
@@ -160,7 +165,7 @@ describe('BoardScreen（ボード画面 S-01）', () => {
       await user.type(searchBox(), '見つからない言葉')
 
       expect(screen.queryAllByRole('listitem')).toHaveLength(0)
-      expect(screen.getByRole('status')).toHaveTextContent('（全4件中0件）')
+      expect(searchStatus()).toHaveTextContent('（全4件中0件）')
     })
 
     it('「解除」を押すと、検索の文字を消して全部の表示と件数に戻し、検索欄にフォーカスを戻す', async () => {
@@ -177,7 +182,7 @@ describe('BoardScreen（ボード画面 S-01）', () => {
       expect(screen.getByRole('heading', { name: '未着手 (2)' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: '解除' })).not.toBeInTheDocument()
       // 読み上げ用の場所は残したまま、中身だけを空にする（あとから入れた場所は読み上げられないことがあるため）
-      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      expect(searchStatus()).toBeEmptyDOMElement()
     })
 
     it('選んでいるボードのタブをもう一度押しても、検索は解除しない', async () => {

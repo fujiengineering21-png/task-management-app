@@ -2,6 +2,7 @@ package com.taskboard.controller;
 
 import com.taskboard.dto.ApiResponse;
 import com.taskboard.dto.CreateTaskRequest;
+import com.taskboard.dto.MoveTaskRequest;
 import com.taskboard.dto.TaskResponse;
 import com.taskboard.service.TaskService;
 import java.util.List;
@@ -59,5 +60,12 @@ public class TaskController {
     public ApiResponse<Void> deleteTask(@PathVariable Long taskId) {
         taskService.delete(taskId);
         return ApiResponse.ok(null);
+    }
+
+    /** PUT /api/tasks/{taskId}/position：置き場所（カラムと順番）だけを変える（D&D）。200 と、動かしたあとのタスクを返す。 */
+    @PutMapping("/tasks/{taskId}/position")
+    public ApiResponse<TaskResponse> moveTask(@PathVariable Long taskId,
+            @RequestBody MoveTaskRequest request) {
+        return ApiResponse.ok(taskService.move(taskId, request));
     }
 }

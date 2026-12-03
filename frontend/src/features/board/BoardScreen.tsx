@@ -1,15 +1,18 @@
 import { useMemo, useRef, useState } from 'react'
 import { useBoards, useBoardTasks } from '../../api/queries'
 import type { Task, TaskStatus } from '../../api/schemas'
+import { ErrorBanner } from '../../components/ErrorBanner'
 import { LoadError, Loading } from '../../components/StatusMessage'
 import { COLUMNS } from '../../lib/constants'
 import { filterByKeyword, hasKeyword } from '../../lib/filterByKeyword'
-import { groupByStatus } from '../../lib/groupByStatus'
 import { BoardTabs } from './BoardTabs'
-import { Column } from './Column'
+import { BoardColumns } from './BoardColumns'
 import { CreateTaskModal } from './CreateTaskModal'
 import { EditTaskModal } from './EditTaskModal'
 import { KeywordSearch } from './KeywordSearch'
+
+/** 画面の上の赤い文を出しておく時間（ミリ秒） */
+const ERROR_BANNER_MS = 6000
 
 /** ボード画面（S-01）。ボードの一覧を読み、選んでいるボードのタスクを3カラムに並べる */
 export function BoardScreen() {
@@ -22,6 +25,17 @@ export function BoardScreen() {
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null)
   // 編集の小窓を開いているときは、押したカードのタスク（開いたときの写し）。閉じているときは null
   const [editingTask, setEditingTask] = useState<Task | null>(null)
+  // 画面の上に出す赤い文（D&D の保存の失敗など R-25）。数秒で消す
+  const [bannerMessage, setBannerMessage] = useState<string | null>(null)
+
+  // 赤い文を消すタイマー。同じ文が続いても、前のタイマーで早く消えないよう、毎回かけ直す
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  function showError(message: string) {
+    setBannerMessage(message)
+    clearTimeout(bannerTimerRef.current)
+    bannerTimerRef.current = setTimeout(() => setBannerMessage(null), ERROR_BANNER_MS)
+  }
 
   // タブは position の順（0＝左）。届いた一覧は変えずに、並べ替えた写しを使う
   const boards = useMemo(
@@ -104,8 +118,10 @@ export function BoardScreen() {
           <KeywordSearch ref={searchInputRef} value={keyword} onChange={setKeyword} />
         </div>
       </header>
+      <ErrorBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
       <main className="flex-1 overflow-x-auto p-4">
         <BoardBody
+          boardId={currentId}
           tasks={tasksQuery.data}
           isPending={tasksQuery.isPending}
           error={tasksQuery.error}
@@ -115,6 +131,7 @@ export function BoardScreen() {
           onClearKeyword={clearKeyword}
           onAddTask={setCreatingStatus}
           onOpenTask={setEditingTask}
+          onMoveError={showError}
         />
       </main>
       {creatingStatus !== null && (
@@ -140,6 +157,7 @@ export function BoardScreen() {
 }
 
 interface BoardBodyProps {
+  boardId: number
   tasks: Task[] | undefined
   isPending: boolean
   error: unknown
@@ -151,10 +169,13 @@ interface BoardBodyProps {
   onAddTask: (status: TaskStatus) => void
   /** 押したカードのタスクを知らせる */
   onOpenTask: (task: Task) => void
+  /** D&D の保存に失敗したときの文を知らせる */
+  onMoveError: (message: string) => void
 }
 
 /** ボードの中身（3カラム）。読み込み中・エラーのときは、その表示にする */
 function BoardBody({
+  boardId,
   tasks,
   isPending,
   error,
@@ -164,6 +185,7 @@ function BoardBody({
   onClearKeyword,
   onAddTask,
   onOpenTask,
+  onMoveError,
 }: BoardBodyProps) {
   if (isPending) {
     return <Loading />
@@ -174,8 +196,6 @@ function BoardBody({
 
   const filtering = hasKeyword(keyword)
   const visibleTasks = filterByKeyword(tasks, keyword)
-  const grouped = groupByStatus(visibleTasks)
-  const allGrouped = groupByStatus(tasks)
   // 「今日」はブラウザの日付で決める（技術スタック 7章）
   const currentYear = new Date().getFullYear()
 
@@ -188,20 +208,15 @@ function BoardBody({
         totalCount={tasks.length}
         onClear={onClearKeyword}
       />
-      <div className="flex items-start gap-3">
-        {COLUMNS.map((column) => (
-          <Column
-            key={column.status}
-            title={column.title}
-            tasks={grouped[column.status]}
-            currentYear={currentYear}
-            totalCount={filtering ? allGrouped[column.status].length : undefined}
-            // 絞り込み中は作成できない（隠れているタスクとの順番が決められないため R-20）
-            onAdd={filtering ? undefined : () => onAddTask(column.status)}
-            onOpenTask={onOpenTask}
-          />
-        ))}
-      </div>
+      <BoardColumns
+        boardId={boardId}
+        tasks={tasks}
+        keyword={keyword}
+        currentYear={currentYear}
+        onAddTask={onAddTask}
+        onOpenTask={onOpenTask}
+        onMoveError={onMoveError}
+      />
     </div>
   )
 }

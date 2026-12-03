@@ -150,6 +150,12 @@ public class Task {
         this.labels.addAll(labels);
     }
 
+    /** 置き場所（カラムと順番）だけを変える（D&D：F-20・F-21）。ほかの項目は変えない。 */
+    public void moveTo(TaskStatus status, int position) {
+        this.status = status;
+        this.position = position;
+    }
+
     /** カラムの中の順番だけを変える（ほかのタスクが抜けたあとの振り直しに使う）。 */
     public void changePosition(int position) {
         this.position = position;

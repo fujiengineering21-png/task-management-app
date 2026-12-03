@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { CreateTaskInput, Task } from '../../api/schemas'
 import { labelsByBoard, tasksByBoard } from '../../test/fixtures'
 import { fail, ok } from '../../test/handlers'
+import { cardName } from '../../test/cardName'
 import { renderWithClient } from '../../test/renderWithClient'
 import { server } from '../../test/server'
 import { BoardScreen } from './BoardScreen'
@@ -23,7 +24,7 @@ function titleBox(): HTMLElement {
 
 /** カード（タイトルを含むボタン）を押す */
 async function openCard(user: UserEvent, title: string): Promise<void> {
-  await user.click(screen.getByRole('button', { name: new RegExp(title) }))
+  await user.click(screen.getByRole('button', { name: cardName(title) }))
 }
 
 async function openBoard(): Promise<UserEvent> {
@@ -132,7 +133,7 @@ describe('タスクの編集（F-11・S-03）', () => {
     expect(screen.getByRole('heading', { name: '未着手 (1)' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '完了 (2)' })).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /週次レポートを書く/ })).toHaveFocus()
+      expect(screen.getByRole('button', { name: cardName('週次レポートを書く') })).toHaveFocus()
     })
   })
 
