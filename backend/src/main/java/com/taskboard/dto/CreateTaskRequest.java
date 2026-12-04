@@ -22,5 +22,4 @@ public record CreateTaskRequest(
         String status,
         String priority,
         LocalDate dueDate,
-        List<Long> labelIds) {
-}
+        List<Long> labelIds) {}

@@ -18,18 +18,18 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(BoardController.class)
 class BoardControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @MockitoBean
-    private BoardService boardService;
+    @MockitoBean private BoardService boardService;
 
     @Test
     @DisplayName("ボード一覧は 200 と、包みに入ったボードの一覧を返す")
     void getBoardsReturnsList() throws Exception {
-        when(boardService.findAll()).thenReturn(List.of(
-                new BoardResponse(1L, "仕事", (short) 0),
-                new BoardResponse(2L, "プライベート", (short) 1)));
+        when(boardService.findAll())
+                .thenReturn(
+                        List.of(
+                                new BoardResponse(1L, "仕事", (short) 0),
+                                new BoardResponse(2L, "プライベート", (short) 1)));
 
         mockMvc.perform(get("/api/boards"))
                 .andExpect(status().isOk())

@@ -37,32 +37,28 @@ class SampleDataServiceTest {
     /** 日本時間では 2026-11-07 00:30。UTC の日付（11/6）とずれる時刻にして、日本時間で数えているかを確かめる。 */
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-11-06T15:30:00Z"), ZoneId.of("Asia/Tokyo"));
+
     private static final LocalDate TODAY_IN_JAPAN = LocalDate.of(2026, 11, 7);
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
-    @Mock
-    private TaskRepository taskRepository;
+    @Mock private TaskRepository taskRepository;
 
-    @Captor
-    private ArgumentCaptor<Iterable<Board>> boardsCaptor;
+    @Captor private ArgumentCaptor<Iterable<Board>> boardsCaptor;
 
-    @Captor
-    private ArgumentCaptor<Iterable<Label>> labelsCaptor;
+    @Captor private ArgumentCaptor<Iterable<Label>> labelsCaptor;
 
-    @Captor
-    private ArgumentCaptor<Iterable<Task>> tasksCaptor;
+    @Captor private ArgumentCaptor<Iterable<Task>> tasksCaptor;
 
     private SampleDataService sampleDataService;
 
     @BeforeEach
     void setUp() {
         sampleDataService =
-                new SampleDataService(boardRepository, labelRepository, taskRepository, FIXED_CLOCK);
+                new SampleDataService(
+                        boardRepository, labelRepository, taskRepository, FIXED_CLOCK);
     }
 
     @Test
@@ -89,10 +85,11 @@ class SampleDataServiceTest {
 
         List<Label> labels = savedLabels();
         for (Board board : savedBoards()) {
-            List<LabelColor> colors = labels.stream()
-                    .filter(label -> label.getBoard() == board)
-                    .map(Label::getColor)
-                    .toList();
+            List<LabelColor> colors =
+                    labels.stream()
+                            .filter(label -> label.getBoard() == board)
+                            .map(Label::getColor)
+                            .toList();
             assertThat(colors).containsExactlyInAnyOrderElementsOf(EnumSet.allOf(LabelColor.class));
         }
     }
@@ -109,7 +106,8 @@ class SampleDataServiceTest {
             assertThat(tasks).filteredOn(task -> task.getBoard() == board).hasSize(5);
         }
         for (Task task : tasks) {
-            assertThat(task.getLabels()).allSatisfy(label -> assertThat(label.getBoard()).isSameAs(task.getBoard()));
+            assertThat(task.getLabels())
+                    .allSatisfy(label -> assertThat(label.getBoard()).isSameAs(task.getBoard()));
         }
     }
 

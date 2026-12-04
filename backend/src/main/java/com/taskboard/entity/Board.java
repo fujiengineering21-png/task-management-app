@@ -35,8 +35,7 @@ public class Board {
     private OffsetDateTime updatedAt;
 
     /** JPA が使うための、引数なしのコンストラクタ。 */
-    protected Board() {
-    }
+    protected Board() {}
 
     public Board(String name, short position) {
         this.name = name;

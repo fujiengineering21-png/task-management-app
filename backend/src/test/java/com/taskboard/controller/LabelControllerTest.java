@@ -19,18 +19,18 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(LabelController.class)
 class LabelControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @MockitoBean
-    private LabelService labelService;
+    @MockitoBean private LabelService labelService;
 
     @Test
     @DisplayName("ラベル一覧は 200 と、包みに入ったラベルの一覧を返す")
     void getLabelsOfBoardReturnsList() throws Exception {
-        when(labelService.findByBoardId(1L)).thenReturn(List.of(
-                new LabelResponse(1L, "緊急", "red"),
-                new LabelResponse(3L, "会議", "blue")));
+        when(labelService.findByBoardId(1L))
+                .thenReturn(
+                        List.of(
+                                new LabelResponse(1L, "緊急", "red"),
+                                new LabelResponse(3L, "会議", "blue")));
 
         mockMvc.perform(get("/api/boards/1/labels"))
                 .andExpect(status().isOk())

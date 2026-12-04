@@ -25,11 +25,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class LabelServiceTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
     private LabelService labelService;
 
@@ -49,9 +47,9 @@ class LabelServiceTest {
 
         List<LabelResponse> result = labelService.findByBoardId(1L);
 
-        assertThat(result).containsExactly(
-                new LabelResponse(1L, "緊急", "red"),
-                new LabelResponse(2L, "", "purple"));
+        assertThat(result)
+                .containsExactly(
+                        new LabelResponse(1L, "緊急", "red"), new LabelResponse(2L, "", "purple"));
     }
 
     @Test

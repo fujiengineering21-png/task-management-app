@@ -77,11 +77,18 @@ public class Task {
     private OffsetDateTime updatedAt;
 
     /** JPA が使うための、引数なしのコンストラクタ。 */
-    protected Task() {
-    }
+    protected Task() {}
 
-    public Task(Board board, TaskStatus status, int position, String title, String description,
-            boolean completed, TaskPriority priority, LocalDate dueDate, Set<Label> labels) {
+    public Task(
+            Board board,
+            TaskStatus status,
+            int position,
+            String title,
+            String description,
+            boolean completed,
+            TaskPriority priority,
+            LocalDate dueDate,
+            Set<Label> labels) {
         this.board = board;
         this.status = status;
         this.position = position;
@@ -138,8 +145,14 @@ public class Task {
      * 編集モーダルの内容で置き換える（F-11）。チェック（completed）とボードは変えない。
      * ラベルは、入れ物はそのままで中身だけを入れ替える（JPA が task_labels の行を足し引きできるように）。
      */
-    public void update(TaskStatus status, int position, String title, String description,
-            TaskPriority priority, LocalDate dueDate, Set<Label> labels) {
+    public void update(
+            TaskStatus status,
+            int position,
+            String title,
+            String description,
+            TaskPriority priority,
+            LocalDate dueDate,
+            Set<Label> labels) {
         this.status = status;
         this.position = position;
         this.title = title;

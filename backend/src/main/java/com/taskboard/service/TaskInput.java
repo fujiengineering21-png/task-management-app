@@ -22,10 +22,13 @@ record TaskInput(
 
     static final int TITLE_MAX_LENGTH = 100;
     static final int DESCRIPTION_MAX_LENGTH = 1000;
+
     /** 1つのボードのラベルの最大数（R-17）。これより多い番号は、そもそも選べない。 */
     static final int LABEL_IDS_MAX = 20;
+
     /** 期限に選べる日付の範囲。PostgreSQL の DATE や画面の日付入力が扱えない極端な年を防ぐ。 */
     static final LocalDate DUE_DATE_MIN = LocalDate.of(1900, 1, 1);
+
     static final LocalDate DUE_DATE_MAX = LocalDate.of(9999, 12, 31);
     static final String INVALID_LABEL_MESSAGE = "選べないラベルが含まれています";
 

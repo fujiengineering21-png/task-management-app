@@ -26,13 +26,13 @@ import com.taskboard.service.InvalidTaskInputException;
 import com.taskboard.service.TaskLimitExceededException;
 import com.taskboard.service.TaskNotFoundException;
 import com.taskboard.service.TaskService;
-import org.springframework.dao.PessimisticLockingFailureException;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,16 +40,22 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(TaskController.class)
 class TaskControllerTest {
 
-    private static final TaskResponse MEETING_TASK = new TaskResponse(
-            3L, 1L, "doing", 0, "会議の資料をまとめる", "議題を1枚にまとめる",
-            false, "high", LocalDate.of(2026, 11, 10),
-            List.of(new LabelResponse(3L, "会議", "blue")));
+    private static final TaskResponse MEETING_TASK =
+            new TaskResponse(
+                    3L,
+                    1L,
+                    "doing",
+                    0,
+                    "会議の資料をまとめる",
+                    "議題を1枚にまとめる",
+                    false,
+                    "high",
+                    LocalDate.of(2026, 11, 10),
+                    List.of(new LabelResponse(3L, "会議", "blue")));
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @MockitoBean
-    private TaskService taskService;
+    @MockitoBean private TaskService taskService;
 
     @Test
     @DisplayName("全件取得は 200 と、包みに入ったタスクの一覧を返す")
@@ -123,7 +129,8 @@ class TaskControllerTest {
     @Test
     @DisplayName("予想外のエラーは 500 と、内部情報を含まない日本語のメッセージを返す")
     void unexpectedErrorReturns500WithoutInternalDetails() throws Exception {
-        when(taskService.findById(1L)).thenThrow(new IllegalStateException("SQL: select * from secret_table"));
+        when(taskService.findById(1L))
+                .thenThrow(new IllegalStateException("SQL: select * from secret_table"));
 
         mockMvc.perform(get("/api/tasks/1"))
                 .andExpect(status().isInternalServerError())
@@ -152,7 +159,8 @@ class TaskControllerTest {
                 .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
 
-    private static final String CREATE_BODY = """
+    private static final String CREATE_BODY =
+            """
             {"title":"資料を印刷する","description":null,"status":"todo",
              "priority":"high","dueDate":"2026-11-25","labelIds":[3]}
             """;
@@ -160,16 +168,27 @@ class TaskControllerTest {
     @Test
     @DisplayName("作成は 201 と、包みに入った作ったタスクを返す")
     void createTaskReturns201() throws Exception {
-        TaskResponse created = new TaskResponse(14L, 1L, "todo", 3, "資料を印刷する", null,
-                false, "high", LocalDate.of(2026, 11, 25),
-                List.of(new LabelResponse(3L, "会議", "blue")));
-        CreateTaskRequest expected = new CreateTaskRequest("資料を印刷する", null, "todo", "high",
-                LocalDate.of(2026, 11, 25), List.of(3L));
+        TaskResponse created =
+                new TaskResponse(
+                        14L,
+                        1L,
+                        "todo",
+                        3,
+                        "資料を印刷する",
+                        null,
+                        false,
+                        "high",
+                        LocalDate.of(2026, 11, 25),
+                        List.of(new LabelResponse(3L, "会議", "blue")));
+        CreateTaskRequest expected =
+                new CreateTaskRequest(
+                        "資料を印刷する", null, "todo", "high", LocalDate.of(2026, 11, 25), List.of(3L));
         when(taskService.create(1L, expected)).thenReturn(created);
 
-        mockMvc.perform(post("/api/boards/1/tasks")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        post("/api/boards/1/tasks")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.error").value(nullValue()))
@@ -185,9 +204,10 @@ class TaskControllerTest {
         when(taskService.create(eq(1L), any()))
                 .thenThrow(new InvalidTaskInputException("タイトルを入力してください"));
 
-        mockMvc.perform(post("/api/boards/1/tasks")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        post("/api/boards/1/tasks")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
@@ -199,9 +219,10 @@ class TaskControllerTest {
     void createTaskReturns409WhenBoardIsFull() throws Exception {
         when(taskService.create(eq(1L), any())).thenThrow(new TaskLimitExceededException(1L));
 
-        mockMvc.perform(post("/api/boards/1/tasks")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        post("/api/boards/1/tasks")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("TASK_LIMIT_REACHED"))
@@ -213,9 +234,10 @@ class TaskControllerTest {
     void createTaskReturns404WhenBoardMissing() throws Exception {
         when(taskService.create(eq(9999L), any())).thenThrow(new BoardNotFoundException(9999L));
 
-        mockMvc.perform(post("/api/boards/9999/tasks")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        post("/api/boards/9999/tasks")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("BOARD_NOT_FOUND"));
     }
@@ -224,9 +246,10 @@ class TaskControllerTest {
     @DisplayName("壊れた JSON や、日付の形が違う中身は 400 を返す（500 にしない）")
     void createTaskReturns400WhenBodyBroken() throws Exception {
         for (String body : List.of("{\"title\":", "{\"title\":\"a\",\"dueDate\":\"11/25\"}", "")) {
-            mockMvc.perform(post("/api/boards/1/tasks")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content(body))
+            mockMvc.perform(
+                            post("/api/boards/1/tasks")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(body))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.success").value(false))
                     .andExpect(jsonPath("$.error.code").value("INVALID_BODY"))
@@ -237,9 +260,10 @@ class TaskControllerTest {
     @Test
     @DisplayName("JSON 以外の形で送られたら 415 と、包みに入ったエラーを返す")
     void createTaskReturns415WhenNotJson() throws Exception {
-        mockMvc.perform(post("/api/boards/1/tasks")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content("title=a"))
+        mockMvc.perform(
+                        post("/api/boards/1/tasks")
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content("title=a"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
@@ -251,9 +275,10 @@ class TaskControllerTest {
         when(taskService.create(eq(1L), any()))
                 .thenThrow(new PessimisticLockingFailureException("lock timeout"));
 
-        mockMvc.perform(post("/api/boards/1/tasks")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        post("/api/boards/1/tasks")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("BUSY"))
@@ -264,16 +289,27 @@ class TaskControllerTest {
     @Test
     @DisplayName("書き換えは 200 と、包みに入った書き換えたあとのタスクを返す")
     void updateTaskReturns200() throws Exception {
-        TaskResponse updated = new TaskResponse(3L, 1L, "done", 1, "資料を印刷する", null,
-                false, "high", LocalDate.of(2026, 11, 25),
-                List.of(new LabelResponse(3L, "会議", "blue")));
-        CreateTaskRequest expected = new CreateTaskRequest("資料を印刷する", null, "todo", "high",
-                LocalDate.of(2026, 11, 25), List.of(3L));
+        TaskResponse updated =
+                new TaskResponse(
+                        3L,
+                        1L,
+                        "done",
+                        1,
+                        "資料を印刷する",
+                        null,
+                        false,
+                        "high",
+                        LocalDate.of(2026, 11, 25),
+                        List.of(new LabelResponse(3L, "会議", "blue")));
+        CreateTaskRequest expected =
+                new CreateTaskRequest(
+                        "資料を印刷する", null, "todo", "high", LocalDate.of(2026, 11, 25), List.of(3L));
         when(taskService.update(3L, expected)).thenReturn(updated);
 
-        mockMvc.perform(put("/api/tasks/3")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        put("/api/tasks/3")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(3))
@@ -286,9 +322,10 @@ class TaskControllerTest {
     void updateTaskReturns404WhenMissing() throws Exception {
         when(taskService.update(eq(9999L), any())).thenThrow(new TaskNotFoundException(9999L));
 
-        mockMvc.perform(put("/api/tasks/9999")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        put("/api/tasks/9999")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("TASK_NOT_FOUND"));
@@ -300,9 +337,10 @@ class TaskControllerTest {
         when(taskService.update(eq(3L), any()))
                 .thenThrow(new InvalidTaskInputException("タイトルを入力してください"));
 
-        mockMvc.perform(put("/api/tasks/3")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        put("/api/tasks/3")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.error.message").value("タイトルを入力してください"));
@@ -311,15 +349,17 @@ class TaskControllerTest {
     @Test
     @DisplayName("書き換えで、番号が数字でない・中身が壊れているときは 400 を返す")
     void updateTaskReturns400WhenIdOrBodyBroken() throws Exception {
-        mockMvc.perform(put("/api/tasks/abc")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(CREATE_BODY))
+        mockMvc.perform(
+                        put("/api/tasks/abc")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(CREATE_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_ID"));
 
-        mockMvc.perform(put("/api/tasks/3")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":"))
+        mockMvc.perform(
+                        put("/api/tasks/3")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_BODY"));
     }
@@ -357,13 +397,15 @@ class TaskControllerTest {
     @Test
     @DisplayName("置き場所の変更は 200 と、動かしたあとのタスクを返す")
     void moveTaskReturns200() throws Exception {
-        TaskResponse moved = new TaskResponse(3L, 1L, "doing", 1, "会議の資料をまとめる", null,
-                false, null, null, List.of());
+        TaskResponse moved =
+                new TaskResponse(
+                        3L, 1L, "doing", 1, "会議の資料をまとめる", null, false, null, null, List.of());
         when(taskService.move(3L, new MoveTaskRequest("doing", 1))).thenReturn(moved);
 
-        mockMvc.perform(put("/api/tasks/3/position")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"doing\",\"position\":1}"))
+        mockMvc.perform(
+                        put("/api/tasks/3/position")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"doing\",\"position\":1}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.status").value("doing"))
@@ -377,20 +419,23 @@ class TaskControllerTest {
         when(taskService.move(eq(3L), any()))
                 .thenThrow(new InvalidTaskInputException("置く位置の値が正しくありません"));
 
-        mockMvc.perform(put("/api/tasks/9999/position")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"doing\",\"position\":0}"))
+        mockMvc.perform(
+                        put("/api/tasks/9999/position")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"doing\",\"position\":0}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("TASK_NOT_FOUND"));
-        mockMvc.perform(put("/api/tasks/3/position")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"doing\",\"position\":-1}"))
+        mockMvc.perform(
+                        put("/api/tasks/3/position")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"status\":\"doing\",\"position\":-1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.error.message").value("置く位置の値が正しくありません"));
-        mockMvc.perform(put("/api/tasks/3/position")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"position\":\"abc\"}"))
+        mockMvc.perform(
+                        put("/api/tasks/3/position")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"position\":\"abc\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_BODY"));
     }

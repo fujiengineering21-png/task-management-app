@@ -39,8 +39,11 @@ public class SampleDataService {
     private final TaskRepository taskRepository;
     private final Clock clock;
 
-    public SampleDataService(BoardRepository boardRepository, LabelRepository labelRepository,
-            TaskRepository taskRepository, Clock clock) {
+    public SampleDataService(
+            BoardRepository boardRepository,
+            LabelRepository labelRepository,
+            TaskRepository taskRepository,
+            Clock clock) {
         this.boardRepository = boardRepository;
         this.labelRepository = labelRepository;
         this.taskRepository = taskRepository;
@@ -98,17 +101,58 @@ public class SampleDataService {
         Label contact = new Label(work, "連絡", LabelColor.ORANGE);
         Label study = new Label(work, "学習", LabelColor.PURPLE);
 
-        List<Task> tasks = List.of(
-                new Task(work, TODO, 0, "経費の精算を出す", null,
-                        false, HIGH, today.minusDays(1), Set.of(urgent, billing)),
-                new Task(work, TODO, 1, "週次レポートを書く", null,
-                        false, MEDIUM, today, Set.of(document)),
-                new Task(work, DOING, 0, "会議の資料をまとめる", "議題と前回の決定事項を1枚にまとめる",
-                        false, HIGH, today.plusDays(3), Set.of(meeting, document)),
-                new Task(work, DOING, 1, "新しいツールの使い方を覚える", null,
-                        false, LOW, null, Set.of(study)),
-                new Task(work, DONE, 0, "取引先に日程の返事をする", null,
-                        true, null, null, Set.of(contact)));
+        List<Task> tasks =
+                List.of(
+                        new Task(
+                                work,
+                                TODO,
+                                0,
+                                "経費の精算を出す",
+                                null,
+                                false,
+                                HIGH,
+                                today.minusDays(1),
+                                Set.of(urgent, billing)),
+                        new Task(
+                                work,
+                                TODO,
+                                1,
+                                "週次レポートを書く",
+                                null,
+                                false,
+                                MEDIUM,
+                                today,
+                                Set.of(document)),
+                        new Task(
+                                work,
+                                DOING,
+                                0,
+                                "会議の資料をまとめる",
+                                "議題と前回の決定事項を1枚にまとめる",
+                                false,
+                                HIGH,
+                                today.plusDays(3),
+                                Set.of(meeting, document)),
+                        new Task(
+                                work,
+                                DOING,
+                                1,
+                                "新しいツールの使い方を覚える",
+                                null,
+                                false,
+                                LOW,
+                                null,
+                                Set.of(study)),
+                        new Task(
+                                work,
+                                DONE,
+                                0,
+                                "取引先に日程の返事をする",
+                                null,
+                                true,
+                                null,
+                                null,
+                                Set.of(contact)));
         return new SampleSet(List.of(urgent, billing, meeting, document, contact, study), tasks);
     }
 
@@ -121,18 +165,60 @@ public class SampleDataService {
         Label hobby = new Label(home, "趣味", LabelColor.ORANGE);
         Label schedule = new Label(home, "予定", LabelColor.PURPLE);
 
-        List<Task> tasks = List.of(
-                new Task(home, TODO, 0, "日用品を買う", "洗剤とティッシュ",
-                        false, MEDIUM, today.plusDays(2), Set.of(shopping)),
-                new Task(home, TODO, 1, "部屋の掃除をする", null,
-                        false, LOW, null, Set.of(housework)),
-                new Task(home, DOING, 0, "旅行の計画を立てる", null,
-                        false, HIGH, today.plusDays(7), Set.of(schedule, hobby)),
-                new Task(home, DOING, 1, "ジョギングを週3回続ける", null,
-                        false, null, null, Set.of(health)),
-                new Task(home, DONE, 0, "健康診断の予約をする", null,
-                        true, null, null, Set.of(important, health)));
-        return new SampleSet(List.of(important, housework, health, shopping, hobby, schedule), tasks);
+        List<Task> tasks =
+                List.of(
+                        new Task(
+                                home,
+                                TODO,
+                                0,
+                                "日用品を買う",
+                                "洗剤とティッシュ",
+                                false,
+                                MEDIUM,
+                                today.plusDays(2),
+                                Set.of(shopping)),
+                        new Task(
+                                home,
+                                TODO,
+                                1,
+                                "部屋の掃除をする",
+                                null,
+                                false,
+                                LOW,
+                                null,
+                                Set.of(housework)),
+                        new Task(
+                                home,
+                                DOING,
+                                0,
+                                "旅行の計画を立てる",
+                                null,
+                                false,
+                                HIGH,
+                                today.plusDays(7),
+                                Set.of(schedule, hobby)),
+                        new Task(
+                                home,
+                                DOING,
+                                1,
+                                "ジョギングを週3回続ける",
+                                null,
+                                false,
+                                null,
+                                null,
+                                Set.of(health)),
+                        new Task(
+                                home,
+                                DONE,
+                                0,
+                                "健康診断の予約をする",
+                                null,
+                                true,
+                                null,
+                                null,
+                                Set.of(important, health)));
+        return new SampleSet(
+                List.of(important, housework, health, shopping, hobby, schedule), tasks);
     }
 
     private static <T> List<T> concat(List<T> first, List<T> second) {
@@ -140,6 +226,5 @@ public class SampleDataService {
     }
 
     /** 1つのボードぶんの、ラベルとタスクの組。 */
-    private record SampleSet(List<Label> labels, List<Task> tasks) {
-    }
+    private record SampleSet(List<Label> labels, List<Task> tasks) {}
 }

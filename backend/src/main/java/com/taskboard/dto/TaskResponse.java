@@ -24,10 +24,11 @@ public record TaskResponse(
         List<LabelResponse> labels) {
 
     public static TaskResponse from(Task task) {
-        List<LabelResponse> labels = task.getLabels().stream()
-                .sorted(Comparator.comparing(Label::getId))
-                .map(LabelResponse::from)
-                .toList();
+        List<LabelResponse> labels =
+                task.getLabels().stream()
+                        .sorted(Comparator.comparing(Label::getId))
+                        .map(LabelResponse::from)
+                        .toList();
         return new TaskResponse(
                 task.getId(),
                 task.getBoard().getId(),

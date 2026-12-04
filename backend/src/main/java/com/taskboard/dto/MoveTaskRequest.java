@@ -7,5 +7,4 @@ package com.taskboard.dto;
  * @param status   移動先のカラム（todo・doing・done）
  * @param position 移動先のカラムで、上から何番目に置くか（0 がいちばん上）
  */
-public record MoveTaskRequest(String status, Integer position) {
-}
+public record MoveTaskRequest(String status, Integer position) {}

@@ -18,8 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class BoardServiceTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
     @Test
     @DisplayName("ボードの一覧を、並び順（position）どおりに返す")

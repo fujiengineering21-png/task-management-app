@@ -31,49 +31,66 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(TaskNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleTaskNotFound(TaskNotFoundException ex) {
-        return failure(HttpStatus.NOT_FOUND, new HttpHeaders(),
+        return failure(
+                HttpStatus.NOT_FOUND,
+                new HttpHeaders(),
                 new ApiError("TASK_NOT_FOUND", "タスクが見つかりません"));
     }
 
     @ExceptionHandler(BoardNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleBoardNotFound(BoardNotFoundException ex) {
-        return failure(HttpStatus.NOT_FOUND, new HttpHeaders(),
+        return failure(
+                HttpStatus.NOT_FOUND,
+                new HttpHeaders(),
                 new ApiError("BOARD_NOT_FOUND", "ボードが見つかりません"));
     }
 
     /** 届いた中身のチェックに通らなかったとき（タイトルが空など）。メッセージは決まった日本語の文だけ。 */
     @ExceptionHandler(InvalidTaskInputException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidInput(InvalidTaskInputException ex) {
-        return failure(HttpStatus.BAD_REQUEST, new HttpHeaders(),
+        return failure(
+                HttpStatus.BAD_REQUEST,
+                new HttpHeaders(),
                 new ApiError("VALIDATION_ERROR", ex.getMessage()));
     }
 
     /** ボードのタスクが上限（R-29）に達しているとき。 */
     @ExceptionHandler(TaskLimitExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleTaskLimit(TaskLimitExceededException ex) {
-        return failure(HttpStatus.CONFLICT, new HttpHeaders(),
+        return failure(
+                HttpStatus.CONFLICT,
+                new HttpHeaders(),
                 new ApiError("TASK_LIMIT_REACHED", "これ以上タスクを作成できません"));
     }
 
     /** 同じボードへの作成が重なり、ロックを待ちきれなかったとき。やり直せば通るので 503 にする。 */
     @ExceptionHandler(PessimisticLockingFailureException.class)
-    public ResponseEntity<ApiResponse<Void>> handleLockTimeout(PessimisticLockingFailureException ex) {
+    public ResponseEntity<ApiResponse<Void>> handleLockTimeout(
+            PessimisticLockingFailureException ex) {
         log.warn("ロックを待ちきれませんでした: {}", ex.getMessage());
-        return failure(HttpStatus.SERVICE_UNAVAILABLE, new HttpHeaders(),
+        return failure(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                new HttpHeaders(),
                 new ApiError("BUSY", "混み合っています。少し待ってからもう一度お試しください"));
     }
 
     /** 中身が空・壊れた JSON・日付の形が違うなど、読み取れないとき（500 にしない）。 */
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException ex) {
-        return failure(HttpStatus.BAD_REQUEST, new HttpHeaders(),
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(
+            HttpMessageNotReadableException ex) {
+        return failure(
+                HttpStatus.BAD_REQUEST,
+                new HttpHeaders(),
                 new ApiError("INVALID_BODY", "送られた内容の形が正しくありません"));
     }
 
     /** URL の番号が数字でないとき（例：/api/tasks/abc）。 */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        return failure(HttpStatus.BAD_REQUEST, new HttpHeaders(),
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex) {
+        return failure(
+                HttpStatus.BAD_REQUEST,
+                new HttpHeaders(),
                 new ApiError("INVALID_ID", "番号の形が正しくありません"));
     }
 
@@ -97,7 +114,9 @@ public class ApiExceptionHandler {
             return failure(status, allowHeaderOnly(errorResponse.getHeaders()), errorFor(status));
         }
         log.error("予想外のエラーが起きました", ex);
-        return failure(HttpStatus.INTERNAL_SERVER_ERROR, new HttpHeaders(),
+        return failure(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                new HttpHeaders(),
                 new ApiError("INTERNAL_ERROR", "サーバーでエラーが起きました"));
     }
 
@@ -105,9 +124,10 @@ public class ApiExceptionHandler {
         return switch (status.value()) {
             case 404 -> new ApiError("NOT_FOUND", "指定された URL は見つかりません");
             case 405 -> new ApiError("METHOD_NOT_ALLOWED", "この URL では使えない操作です");
-            default -> status.is4xxClientError()
-                    ? new ApiError("BAD_REQUEST", "リクエストの形が正しくありません")
-                    : new ApiError("INTERNAL_ERROR", "サーバーでエラーが起きました");
+            default ->
+                    status.is4xxClientError()
+                            ? new ApiError("BAD_REQUEST", "リクエストの形が正しくありません")
+                            : new ApiError("INTERNAL_ERROR", "サーバーでエラーが起きました");
         };
     }
 
@@ -122,8 +142,6 @@ public class ApiExceptionHandler {
 
     private static ResponseEntity<ApiResponse<Void>> failure(
             HttpStatusCode status, HttpHeaders headers, ApiError error) {
-        return ResponseEntity.status(status)
-                .headers(headers)
-                .body(ApiResponse.fail(error));
+        return ResponseEntity.status(status).headers(headers).body(ApiResponse.fail(error));
     }
 }
