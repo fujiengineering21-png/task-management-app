@@ -2,6 +2,7 @@ plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'com.taskboard'
@@ -31,4 +32,14 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// 書式の点検（画面側の Prettier にあたる）。直すときは ./gradlew spotlessApply
+spotless {
+	java {
+		// AOSP は 4 文字下げ。今までの書き方に近いので、整形の差分が小さくなる
+		googleJavaFormat('2.0.0').aosp().formatJavadoc(false)
+		trimTrailingWhitespace()
+		endWithNewline()
+	}
 }
