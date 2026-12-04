@@ -1,7 +1,11 @@
 plugins {
 	id 'java'
+	id 'checkstyle'
+	id 'jacoco'
+	id 'com.github.spotbugs' version '6.5.15'
 	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'com.diffplug.spotless' version '8.12.0'
 }
 
 group = 'com.taskboard'
@@ -31,4 +35,73 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// 書式の点検（画面側の Prettier にあたる）。直すときは ./gradlew spotlessApply
+spotless {
+	java {
+		// AOSP は 4 文字下げ。今までの書き方に近いので、整形の差分が小さくなる
+		googleJavaFormat('2.0.0').aosp().formatJavadoc(false)
+		trimTrailingWhitespace()
+		endWithNewline()
+	}
+}
+
+// コンパイラの厳しい点検（画面側の tsc にあたる）。警告が1つでもあれば失敗にする
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+// 書き方の点検（画面側の ESLint にあたる）。決まりは config/checkstyle/checkstyle.xml
+checkstyle {
+	toolVersion = '14.5.0'
+	maxWarnings = 0
+}
+
+// バグになりそうな所の検出（これも ESLint にあたる）
+spotbugs {
+	toolVersion = '4.10.5'
+	excludeFilter = file('config/spotbugs/exclude.xml')
+}
+
+tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
+	reports {
+		html {
+			required = true
+		}
+	}
+}
+
+// テストがコードのどこまでを通ったか（カバレッジ。非機能要件 N-27）
+jacoco {
+	toolVersion = '0.8.16'
+}
+
+tasks.named('jacocoTestReport') {
+	dependsOn tasks.named('test')
+	reports {
+		csv.required = true
+	}
+}
+
+// 通った行と分岐が 80% を下回ったら失敗にする（画面側の vite.config.ts と同じ基準）
+tasks.named('jacocoTestCoverageVerification') {
+	dependsOn tasks.named('test')
+	violationRules {
+		rule {
+			limit {
+				counter = 'LINE'
+				minimum = 0.80
+			}
+			limit {
+				counter = 'BRANCH'
+				minimum = 0.80
+			}
+		}
+	}
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('jacocoTestReport'), tasks.named('jacocoTestCoverageVerification')
 }

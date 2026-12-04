@@ -32,16 +32,18 @@ public class TaskService {
     static final int MAX_TASKS_PER_BOARD = 200;
 
     /** 未着手 → 作業中 → 完了（TaskStatus の宣言順）。カラムの中は position の順、同じなら番号の順。 */
-    private static final Comparator<Task> BOARD_ORDER = Comparator
-            .comparing(Task::getStatus)
-            .thenComparing(Task::getPosition)
-            .thenComparing(Task::getId);
+    private static final Comparator<Task> BOARD_ORDER =
+            Comparator.comparing(Task::getStatus)
+                    .thenComparing(Task::getPosition)
+                    .thenComparing(Task::getId);
 
     private final BoardRepository boardRepository;
     private final TaskRepository taskRepository;
     private final LabelRepository labelRepository;
 
-    public TaskService(BoardRepository boardRepository, TaskRepository taskRepository,
+    public TaskService(
+            BoardRepository boardRepository,
+            TaskRepository taskRepository,
             LabelRepository labelRepository) {
         this.boardRepository = boardRepository;
         this.taskRepository = taskRepository;
@@ -61,7 +63,8 @@ public class TaskService {
 
     /** タスクを1件返す。なければ TaskNotFoundException。 */
     public TaskResponse findById(Long taskId) {
-        return taskRepository.findWithLabelsById(taskId)
+        return taskRepository
+                .findWithLabelsById(taskId)
                 .map(TaskResponse::from)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
     }
@@ -78,16 +81,27 @@ public class TaskService {
     @Transactional
     public TaskResponse create(Long boardId, CreateTaskRequest request) {
         TaskInput input = TaskInput.from(request);
-        Board board = boardRepository.findByIdForUpdate(boardId)
-                .orElseThrow(() -> new BoardNotFoundException(boardId));
+        Board board =
+                boardRepository
+                        .findByIdForUpdate(boardId)
+                        .orElseThrow(() -> new BoardNotFoundException(boardId));
         if (taskRepository.countByBoardId(boardId) >= MAX_TASKS_PER_BOARD) {
             throw new TaskLimitExceededException(boardId);
         }
         Set<Label> labels = labelsOfBoard(boardId, input.labelIds());
         int position = taskRepository.findMaxPosition(boardId, input.status()) + 1;
 
-        Task task = new Task(board, input.status(), position, input.title(), input.description(),
-                false, input.priority(), input.dueDate(), labels);
+        Task task =
+                new Task(
+                        board,
+                        input.status(),
+                        position,
+                        input.title(),
+                        input.description(),
+                        false,
+                        input.priority(),
+                        input.dueDate(),
+                        labels);
         return TaskResponse.from(taskRepository.save(task));
     }
 
@@ -103,20 +117,33 @@ public class TaskService {
     @Transactional
     public TaskResponse update(Long taskId, CreateTaskRequest request) {
         TaskInput input = TaskInput.from(request);
-        Long boardId = taskRepository.findBoardIdById(taskId)
+        Long boardId =
+                taskRepository
+                        .findBoardIdById(taskId)
+                        .orElseThrow(() -> new TaskNotFoundException(taskId));
+        boardRepository
+                .findByIdForUpdate(boardId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
-        boardRepository.findByIdForUpdate(boardId).orElseThrow(() -> new TaskNotFoundException(taskId));
-        Task task = taskRepository.findWithLabelsById(taskId)
-                .orElseThrow(() -> new TaskNotFoundException(taskId));
+        Task task =
+                taskRepository
+                        .findWithLabelsById(taskId)
+                        .orElseThrow(() -> new TaskNotFoundException(taskId));
         Set<Label> labels = labelsOfBoard(boardId, input.labelIds());
 
         TaskStatus from = task.getStatus();
         boolean moved = from != input.status();
-        int position = moved
-                ? taskRepository.findMaxPosition(boardId, input.status()) + 1
-                : task.getPosition();
-        task.update(input.status(), position, input.title(), input.description(),
-                input.priority(), input.dueDate(), labels);
+        int position =
+                moved
+                        ? taskRepository.findMaxPosition(boardId, input.status()) + 1
+                        : task.getPosition();
+        task.update(
+                input.status(),
+                position,
+                input.title(),
+                input.description(),
+                input.priority(),
+                input.dueDate(),
+                labels);
         if (moved) {
             closeGaps(boardId, from, taskId);
         }
@@ -133,10 +160,17 @@ public class TaskService {
      */
     @Transactional
     public void delete(Long taskId) {
-        Long boardId = taskRepository.findBoardIdById(taskId)
+        Long boardId =
+                taskRepository
+                        .findBoardIdById(taskId)
+                        .orElseThrow(() -> new TaskNotFoundException(taskId));
+        boardRepository
+                .findByIdForUpdate(boardId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
-        boardRepository.findByIdForUpdate(boardId).orElseThrow(() -> new TaskNotFoundException(taskId));
-        Task task = taskRepository.findById(taskId).orElseThrow(() -> new TaskNotFoundException(taskId));
+        Task task =
+                taskRepository
+                        .findById(taskId)
+                        .orElseThrow(() -> new TaskNotFoundException(taskId));
         TaskStatus status = task.getStatus();
         taskRepository.delete(task);
         closeGaps(boardId, status, taskId);
@@ -155,11 +189,17 @@ public class TaskService {
     public TaskResponse move(Long taskId, MoveTaskRequest request) {
         TaskStatus to = TaskInput.status(request.status());
         int requested = movePosition(request.position());
-        Long boardId = taskRepository.findBoardIdById(taskId)
+        Long boardId =
+                taskRepository
+                        .findBoardIdById(taskId)
+                        .orElseThrow(() -> new TaskNotFoundException(taskId));
+        boardRepository
+                .findByIdForUpdate(boardId)
                 .orElseThrow(() -> new TaskNotFoundException(taskId));
-        boardRepository.findByIdForUpdate(boardId).orElseThrow(() -> new TaskNotFoundException(taskId));
-        Task task = taskRepository.findWithLabelsById(taskId)
-                .orElseThrow(() -> new TaskNotFoundException(taskId));
+        Task task =
+                taskRepository
+                        .findWithLabelsById(taskId)
+                        .orElseThrow(() -> new TaskNotFoundException(taskId));
 
         TaskStatus from = task.getStatus();
         List<Task> target = new ArrayList<>(othersInColumn(boardId, to, taskId));
@@ -216,8 +256,9 @@ public class TaskService {
         if (labelIds.isEmpty()) {
             return Set.of();
         }
-        Map<Long, Label> boardLabels = labelRepository.findAllByBoardId(boardId).stream()
-                .collect(Collectors.toMap(Label::getId, Function.identity()));
+        Map<Long, Label> boardLabels =
+                labelRepository.findAllByBoardId(boardId).stream()
+                        .collect(Collectors.toMap(Label::getId, Function.identity()));
         if (!boardLabels.keySet().containsAll(labelIds)) {
             throw new InvalidTaskInputException(TaskInput.INVALID_LABEL_MESSAGE);
         }

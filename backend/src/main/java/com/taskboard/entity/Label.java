@@ -44,8 +44,7 @@ public class Label {
     private OffsetDateTime updatedAt;
 
     /** JPA が使うための、引数なしのコンストラクタ。 */
-    protected Label() {
-    }
+    protected Label() {}
 
     public Label(Board board, String name, LabelColor color) {
         this.board = board;

@@ -28,8 +28,6 @@ public class LabelService {
         if (!boardRepository.existsById(boardId)) {
             throw new BoardNotFoundException(boardId);
         }
-        return labelRepository.findAllByBoardId(boardId).stream()
-                .map(LabelResponse::from)
-                .toList();
+        return labelRepository.findAllByBoardId(boardId).stream().map(LabelResponse::from).toList();
     }
 }

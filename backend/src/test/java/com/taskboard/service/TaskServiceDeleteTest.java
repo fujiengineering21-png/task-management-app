@@ -31,20 +31,18 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TaskServiceDeleteTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private TaskRepository taskRepository;
+    @Mock private TaskRepository taskRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
     private TaskService taskService;
     private Board board;
 
     /** 完了のカラム：A(0)・B(1)・C(2)。B を削除する */
     private Task taskA;
+
     private Task taskB;
     private Task taskC;
 
@@ -59,7 +57,8 @@ class TaskServiceDeleteTest {
         lenient().when(taskRepository.findBoardIdById(2L)).thenReturn(Optional.of(1L));
         lenient().when(boardRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(board));
         lenient().when(taskRepository.findById(2L)).thenReturn(Optional.of(taskB));
-        lenient().when(taskRepository.findAllInColumn(1L, TaskStatus.DONE))
+        lenient()
+                .when(taskRepository.findAllInColumn(1L, TaskStatus.DONE))
                 .thenReturn(List.of(taskA, taskC));
     }
 
@@ -76,7 +75,8 @@ class TaskServiceDeleteTest {
     @Test
     @DisplayName("振り直しの一覧に削除したタスク自身が入っていても、数に入れない")
     void deleteIgnoresDeletedTaskWhenRenumbering() {
-        when(taskRepository.findAllInColumn(1L, TaskStatus.DONE)).thenReturn(List.of(taskA, taskB, taskC));
+        when(taskRepository.findAllInColumn(1L, TaskStatus.DONE))
+                .thenReturn(List.of(taskA, taskB, taskC));
 
         taskService.delete(2L);
 
@@ -102,7 +102,8 @@ class TaskServiceDeleteTest {
     void deleteThrowsWhenTaskMissing() {
         when(taskRepository.findBoardIdById(9999L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> taskService.delete(9999L)).isInstanceOf(TaskNotFoundException.class);
+        assertThatThrownBy(() -> taskService.delete(9999L))
+                .isInstanceOf(TaskNotFoundException.class);
         verify(boardRepository, never()).findByIdForUpdate(any());
         verify(taskRepository, never()).delete(any());
     }
@@ -118,7 +119,9 @@ class TaskServiceDeleteTest {
     }
 
     private Task task(Long id, int position, String title) {
-        return withId(new Task(board, TaskStatus.DONE, position, title, null, true, null, null, Set.of()), id);
+        return withId(
+                new Task(board, TaskStatus.DONE, position, title, null, true, null, null, Set.of()),
+                id);
     }
 
     private static <T> T withId(T entity, Long id) {

@@ -33,14 +33,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TaskServiceTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private TaskRepository taskRepository;
+    @Mock private TaskRepository taskRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
     private TaskService taskService;
     private Board board;
@@ -72,8 +69,19 @@ class TaskServiceTest {
     void findByIdConvertsToResponse() {
         Label meeting = withId(new Label(board, "会議", LabelColor.BLUE), 5L);
         Label document = withId(new Label(board, "資料", LabelColor.GREEN), 2L);
-        Task task = withId(new Task(board, TaskStatus.DOING, 0, "会議の資料をまとめる", "説明",
-                false, TaskPriority.HIGH, LocalDate.of(2026, 11, 10), Set.of(meeting, document)), 3L);
+        Task task =
+                withId(
+                        new Task(
+                                board,
+                                TaskStatus.DOING,
+                                0,
+                                "会議の資料をまとめる",
+                                "説明",
+                                false,
+                                TaskPriority.HIGH,
+                                LocalDate.of(2026, 11, 10),
+                                Set.of(meeting, document)),
+                        3L);
         when(taskRepository.findWithLabelsById(3L)).thenReturn(Optional.of(task));
 
         TaskResponse result = taskService.findById(3L);
@@ -85,14 +93,19 @@ class TaskServiceTest {
         assertThat(result.dueDate()).isEqualTo(LocalDate.of(2026, 11, 10));
         assertThat(result.completed()).isFalse();
         assertThat(result.labels()).extracting(LabelResponse::id).containsExactly(2L, 5L);
-        assertThat(result.labels()).extracting(LabelResponse::color).containsExactly("green", "blue");
+        assertThat(result.labels())
+                .extracting(LabelResponse::color)
+                .containsExactly("green", "blue");
     }
 
     @Test
     @DisplayName("優先度と期限がないタスクは、どちらも null で返す")
     void findByIdKeepsEmptyValuesAsNull() {
-        Task task = withId(new Task(board, TaskStatus.TODO, 0, "掃除", null,
-                false, null, null, Set.of()), 7L);
+        Task task =
+                withId(
+                        new Task(
+                                board, TaskStatus.TODO, 0, "掃除", null, false, null, null, Set.of()),
+                        7L);
         when(taskRepository.findWithLabelsById(7L)).thenReturn(Optional.of(task));
 
         TaskResponse result = taskService.findById(7L);
@@ -122,8 +135,9 @@ class TaskServiceTest {
     }
 
     private Task task(Long id, TaskStatus status, int position) {
-        return withId(new Task(board, status, position, "タスク" + id, null,
-                false, null, null, Set.of()), id);
+        return withId(
+                new Task(board, status, position, "タスク" + id, null, false, null, null, Set.of()),
+                id);
     }
 
     private static <T> T withId(T entity, Long id) {

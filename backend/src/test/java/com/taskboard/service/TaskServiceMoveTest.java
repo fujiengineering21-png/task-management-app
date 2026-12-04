@@ -35,20 +35,18 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TaskServiceMoveTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private TaskRepository taskRepository;
+    @Mock private TaskRepository taskRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
     private TaskService taskService;
     private Board board;
 
     /** 未着手：A(0)・B(1)・C(2)。作業中：D(0)・E(1) */
     private Task taskA;
+
     private Task taskB;
     private Task taskC;
     private Task taskD;
@@ -59,20 +57,37 @@ class TaskServiceMoveTest {
         taskService = new TaskService(boardRepository, taskRepository, labelRepository);
         board = withId(new Board("仕事", (short) 0), 1L);
         taskA = task(1L, TaskStatus.TODO, 0, "A");
-        taskB = withId(new Task(board, TaskStatus.TODO, 1, "B", "説明", true, TaskPriority.HIGH,
-                LocalDate.of(2026, 12, 10), Set.of()), 2L);
+        taskB =
+                withId(
+                        new Task(
+                                board,
+                                TaskStatus.TODO,
+                                1,
+                                "B",
+                                "説明",
+                                true,
+                                TaskPriority.HIGH,
+                                LocalDate.of(2026, 12, 10),
+                                Set.of()),
+                        2L);
         taskC = task(3L, TaskStatus.TODO, 2, "C");
         taskD = task(4L, TaskStatus.DOING, 0, "D");
         taskE = task(5L, TaskStatus.DOING, 1, "E");
 
         for (Task task : List.of(taskA, taskB, taskC, taskD, taskE)) {
-            lenient().when(taskRepository.findBoardIdById(task.getId())).thenReturn(Optional.of(1L));
-            lenient().when(taskRepository.findWithLabelsById(task.getId())).thenReturn(Optional.of(task));
+            lenient()
+                    .when(taskRepository.findBoardIdById(task.getId()))
+                    .thenReturn(Optional.of(1L));
+            lenient()
+                    .when(taskRepository.findWithLabelsById(task.getId()))
+                    .thenReturn(Optional.of(task));
         }
         lenient().when(boardRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(board));
-        lenient().when(taskRepository.findAllInColumn(1L, TaskStatus.TODO))
+        lenient()
+                .when(taskRepository.findAllInColumn(1L, TaskStatus.TODO))
                 .thenReturn(List.of(taskA, taskB, taskC));
-        lenient().when(taskRepository.findAllInColumn(1L, TaskStatus.DOING))
+        lenient()
+                .when(taskRepository.findAllInColumn(1L, TaskStatus.DOING))
                 .thenReturn(List.of(taskD, taskE));
         lenient().when(taskRepository.findAllInColumn(1L, TaskStatus.DONE)).thenReturn(List.of());
     }
@@ -188,7 +203,8 @@ class TaskServiceMoveTest {
     }
 
     private Task task(Long id, TaskStatus status, int position, String title) {
-        return withId(new Task(board, status, position, title, null, false, null, null, Set.of()), id);
+        return withId(
+                new Task(board, status, position, title, null, false, null, null, Set.of()), id);
     }
 
     private static <T> T withId(T entity, Long id) {

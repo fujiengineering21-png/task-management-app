@@ -27,7 +27,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     Optional<Long> findBoardIdById(@Param("id") Long id);
 
     /** 1つのカラムのタスクを、順番どおり（position、同じなら番号の順）に取り出す。順番の振り直しに使う。 */
-    @Query("select t from Task t where t.board.id = :boardId and t.status = :status order by t.position, t.id")
+    @Query(
+            "select t from Task t where t.board.id = :boardId and t.status = :status order by t.position, t.id")
     List<Task> findAllInColumn(@Param("boardId") Long boardId, @Param("status") TaskStatus status);
 
     /** 1つのボードのタスクの件数（上限 R-29 のチェックに使う）。 */
@@ -35,6 +36,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     long countByBoardId(@Param("boardId") Long boardId);
 
     /** 1つのカラムの、いちばん大きい position。タスクがなければ -1。 */
-    @Query("select coalesce(max(t.position), -1) from Task t where t.board.id = :boardId and t.status = :status")
+    @Query(
+            "select coalesce(max(t.position), -1) from Task t where t.board.id = :boardId and t.status = :status")
     int findMaxPosition(@Param("boardId") Long boardId, @Param("status") TaskStatus status);
 }

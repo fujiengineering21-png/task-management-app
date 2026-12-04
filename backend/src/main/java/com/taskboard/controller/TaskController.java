@@ -43,15 +43,15 @@ public class TaskController {
     /** POST /api/boards/{boardId}/tasks：タスクを作る。201 と、作ったタスク（番号付き）を返す。 */
     @PostMapping("/boards/{boardId}/tasks")
     @ResponseStatus(HttpStatus.CREATED)
-    public ApiResponse<TaskResponse> createTask(@PathVariable Long boardId,
-            @RequestBody CreateTaskRequest request) {
+    public ApiResponse<TaskResponse> createTask(
+            @PathVariable Long boardId, @RequestBody CreateTaskRequest request) {
         return ApiResponse.ok(taskService.create(boardId, request));
     }
 
     /** PUT /api/tasks/{taskId}：タスクを書き換える（全部の項目を置き換える）。200 と、書き換えたあとのタスクを返す。 */
     @PutMapping("/tasks/{taskId}")
-    public ApiResponse<TaskResponse> updateTask(@PathVariable Long taskId,
-            @RequestBody CreateTaskRequest request) {
+    public ApiResponse<TaskResponse> updateTask(
+            @PathVariable Long taskId, @RequestBody CreateTaskRequest request) {
         return ApiResponse.ok(taskService.update(taskId, request));
     }
 
@@ -64,8 +64,8 @@ public class TaskController {
 
     /** PUT /api/tasks/{taskId}/position：置き場所（カラムと順番）だけを変える（D&D）。200 と、動かしたあとのタスクを返す。 */
     @PutMapping("/tasks/{taskId}/position")
-    public ApiResponse<TaskResponse> moveTask(@PathVariable Long taskId,
-            @RequestBody MoveTaskRequest request) {
+    public ApiResponse<TaskResponse> moveTask(
+            @PathVariable Long taskId, @RequestBody MoveTaskRequest request) {
         return ApiResponse.ok(taskService.move(taskId, request));
     }
 }

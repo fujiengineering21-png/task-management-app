@@ -38,14 +38,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TaskServiceUpdateTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private TaskRepository taskRepository;
+    @Mock private TaskRepository taskRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
     private TaskService taskService;
     private Board board;
@@ -54,6 +51,7 @@ class TaskServiceUpdateTest {
 
     /** 未着手のカラム：A(0)・B(1)・C(2)。B を書き換える */
     private Task taskA;
+
     private Task taskB;
     private Task taskC;
 
@@ -64,8 +62,19 @@ class TaskServiceUpdateTest {
         meeting = withId(new Label(board, "会議", LabelColor.BLUE), 3L);
         document = withId(new Label(board, "資料", LabelColor.GREEN), 4L);
         taskA = task(1L, TaskStatus.TODO, 0, "A");
-        taskB = withId(new Task(board, TaskStatus.TODO, 1, "B", "説明", true, TaskPriority.LOW,
-                LocalDate.of(2026, 11, 1), Set.of(meeting)), 2L);
+        taskB =
+                withId(
+                        new Task(
+                                board,
+                                TaskStatus.TODO,
+                                1,
+                                "B",
+                                "説明",
+                                true,
+                                TaskPriority.LOW,
+                                LocalDate.of(2026, 11, 1),
+                                Set.of(meeting)),
+                        2L);
         taskC = task(3L, TaskStatus.TODO, 2, "C");
 
         lenient().when(taskRepository.findBoardIdById(2L)).thenReturn(Optional.of(1L));
@@ -73,15 +82,24 @@ class TaskServiceUpdateTest {
         lenient().when(taskRepository.findWithLabelsById(2L)).thenReturn(Optional.of(taskB));
         lenient().when(labelRepository.findAllByBoardId(1L)).thenReturn(List.of(meeting, document));
         lenient().when(taskRepository.findMaxPosition(1L, TaskStatus.DOING)).thenReturn(1);
-        lenient().when(taskRepository.findAllInColumn(1L, TaskStatus.TODO))
+        lenient()
+                .when(taskRepository.findAllInColumn(1L, TaskStatus.TODO))
                 .thenReturn(List.of(taskA, taskC));
     }
 
     @Test
     @DisplayName("カラムを変えないときは、中身だけを置き換え、順番（position）とチェックはそのまま")
     void updateKeepsPositionWhenColumnUnchanged() {
-        TaskResponse result = taskService.update(2L, new CreateTaskRequest(
-                "  B を書き換えた  ", "  ", "todo", "high", LocalDate.of(2026, 11, 30), List.of(4L)));
+        TaskResponse result =
+                taskService.update(
+                        2L,
+                        new CreateTaskRequest(
+                                "  B を書き換えた  ",
+                                "  ",
+                                "todo",
+                                "high",
+                                LocalDate.of(2026, 11, 30),
+                                List.of(4L)));
 
         assertThat(result.id()).isEqualTo(2L);
         assertThat(result.status()).isEqualTo("todo");
@@ -120,7 +138,8 @@ class TaskServiceUpdateTest {
     @Test
     @DisplayName("振り直しの一覧に動かしたタスク自身が入っていても、数に入れない")
     void updateIgnoresMovedTaskWhenRenumbering() {
-        when(taskRepository.findAllInColumn(1L, TaskStatus.TODO)).thenReturn(List.of(taskA, taskB, taskC));
+        when(taskRepository.findAllInColumn(1L, TaskStatus.TODO))
+                .thenReturn(List.of(taskA, taskB, taskC));
 
         TaskResponse result = taskService.update(2L, request("B", "doing"));
 
@@ -174,8 +193,11 @@ class TaskServiceUpdateTest {
     @Test
     @DisplayName("ほかのボードのラベルは付けられない。中身は書き換えない")
     void updateRejectsLabelOfOtherBoard() {
-        assertThatThrownBy(() -> taskService.update(2L, new CreateTaskRequest(
-                "B を書き換えた", null, "doing", null, null, List.of(99L))))
+        assertThatThrownBy(() ->
+                        taskService.update(
+                                2L,
+                                new CreateTaskRequest(
+                                        "B を書き換えた", null, "doing", null, null, List.of(99L))))
                 .isInstanceOf(InvalidTaskInputException.class)
                 .hasMessage("選べないラベルが含まれています");
         assertThat(taskB.getTitle()).isEqualTo("B");
@@ -185,7 +207,8 @@ class TaskServiceUpdateTest {
     }
 
     private Task task(Long id, TaskStatus status, int position, String title) {
-        return withId(new Task(board, status, position, title, null, false, null, null, Set.of()), id);
+        return withId(
+                new Task(board, status, position, title, null, false, null, null, Set.of()), id);
     }
 
     private static CreateTaskRequest request(String title, String status) {

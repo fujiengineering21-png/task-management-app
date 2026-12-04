@@ -1,6 +1,8 @@
 package com.taskboard.dto;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -23,4 +25,11 @@ public record CreateTaskRequest(
         String priority,
         LocalDate dueDate,
         List<Long> labelIds) {
+
+    /** 渡されたリストを外から書き換えられないように、複写して持つ。 */
+    public CreateTaskRequest {
+        // null の要素は後のチェックではじくので、null を許さない List.copyOf は使わない
+        labelIds =
+                labelIds == null ? null : Collections.unmodifiableList(new ArrayList<>(labelIds));
+    }
 }

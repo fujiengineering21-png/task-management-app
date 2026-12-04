@@ -39,14 +39,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 @ExtendWith(MockitoExtension.class)
 class TaskServiceCreateTest {
 
-    @Mock
-    private BoardRepository boardRepository;
+    @Mock private BoardRepository boardRepository;
 
-    @Mock
-    private TaskRepository taskRepository;
+    @Mock private TaskRepository taskRepository;
 
-    @Mock
-    private LabelRepository labelRepository;
+    @Mock private LabelRepository labelRepository;
 
     private TaskService taskService;
     private Board board;
@@ -63,16 +60,24 @@ class TaskServiceCreateTest {
         lenient().when(labelRepository.findAllByBoardId(1L)).thenReturn(List.of(meeting, document));
         lenient().when(taskRepository.countByBoardId(1L)).thenReturn(7L);
         lenient().when(taskRepository.findMaxPosition(1L, TaskStatus.TODO)).thenReturn(2);
-        lenient().when(taskRepository.save(any(Task.class)))
+        lenient()
+                .when(taskRepository.save(any(Task.class)))
                 .thenAnswer(invocation -> withId(invocation.getArgument(0, Task.class), 14L));
     }
 
     @Test
     @DisplayName("作成すると、選んだカラムの一番下（最大の position＋1）に入り、番号付きで返す")
     void createPutsTaskAtBottomOfColumn() {
-        TaskResponse result = taskService.create(1L, new CreateTaskRequest(
-                "資料を印刷する", "会議の前に10部", "todo", "high",
-                LocalDate.of(2026, 11, 25), List.of(4L, 3L)));
+        TaskResponse result =
+                taskService.create(
+                        1L,
+                        new CreateTaskRequest(
+                                "資料を印刷する",
+                                "会議の前に10部",
+                                "todo",
+                                "high",
+                                LocalDate.of(2026, 11, 25),
+                                List.of(4L, 3L)));
 
         assertThat(result.id()).isEqualTo(14L);
         assertThat(result.boardId()).isEqualTo(1L);
@@ -99,8 +104,9 @@ class TaskServiceCreateTest {
     @Test
     @DisplayName("タイトルと説明の前後の空白を取り除き、空白だけの説明は「説明なし」（null）にする")
     void createStripsWhitespace() {
-        TaskResponse result = taskService.create(1L, new CreateTaskRequest(
-                "　 資料を印刷する \n", "   ", "todo", null, null, null));
+        TaskResponse result =
+                taskService.create(
+                        1L, new CreateTaskRequest("　 資料を印刷する \n", "   ", "todo", null, null, null));
 
         assertThat(result.title()).isEqualTo("資料を印刷する");
         assertThat(result.description()).isNull();
@@ -112,8 +118,11 @@ class TaskServiceCreateTest {
     @Test
     @DisplayName("同じラベルが2回送られても、1つとして付ける")
     void createIgnoresDuplicateLabelIds() {
-        TaskResponse result = taskService.create(1L, new CreateTaskRequest(
-                "資料を印刷する", null, "todo", null, null, List.of(3L, 3L)));
+        TaskResponse result =
+                taskService.create(
+                        1L,
+                        new CreateTaskRequest(
+                                "資料を印刷する", null, "todo", null, null, List.of(3L, 3L)));
 
         assertThat(result.labels()).extracting(LabelResponse::id).containsExactly(3L);
     }
@@ -144,7 +153,8 @@ class TaskServiceCreateTest {
     @Test
     @DisplayName("説明は1000文字まで")
     void createChecksDescriptionLength() {
-        assertInvalid(new CreateTaskRequest("タイトル", "あ".repeat(1001), "todo", null, null, null),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", "あ".repeat(1001), "todo", null, null, null),
                 "説明は1000文字までです");
     }
 
@@ -158,14 +168,16 @@ class TaskServiceCreateTest {
     @Test
     @DisplayName("優先度が決まった値でなければ作らない")
     void createRejectsInvalidPriority() {
-        assertInvalid(new CreateTaskRequest("タイトル", null, "todo", "urgent", null, null),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", null, "todo", "urgent", null, null),
                 "優先度の値が正しくありません");
     }
 
     @Test
     @DisplayName("ほかのボードのラベルや、ないラベルは付けられない")
     void createRejectsLabelOfOtherBoard() {
-        assertInvalid(new CreateTaskRequest("タイトル", null, "todo", null, null, List.of(3L, 99L)),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", null, "todo", null, null, List.of(3L, 99L)),
                 "選べないラベルが含まれています");
     }
 
@@ -175,7 +187,8 @@ class TaskServiceCreateTest {
         List<Long> withNull = new ArrayList<>();
         withNull.add(null);
 
-        assertInvalid(new CreateTaskRequest("タイトル", null, "todo", null, null, withNull),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", null, "todo", null, null, withNull),
                 "選べないラベルが含まれています");
     }
 
@@ -183,26 +196,51 @@ class TaskServiceCreateTest {
     @DisplayName("タイトルや説明に NUL 文字（データベースに入れられない文字）があれば作らない")
     void createRejectsNulCharacter() {
         assertInvalid(request("資料\u0000印刷", "todo"), "使えない文字が含まれています");
-        assertInvalid(new CreateTaskRequest("タイトル", "説明\u0000", "todo", null, null, null),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", "説明\u0000", "todo", null, null, null),
                 "使えない文字が含まれています");
     }
 
     @Test
     @DisplayName("期限は 1900-01-01 から 9999-12-31 まで")
     void createChecksDueDateRange() {
-        assertInvalid(new CreateTaskRequest("タイトル", null, "todo", null, LocalDate.of(10000, 1, 1), null),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", null, "todo", null, LocalDate.of(10000, 1, 1), null),
                 "期限の日付が正しくありません");
-        assertInvalid(new CreateTaskRequest("タイトル", null, "todo", null, LocalDate.of(1899, 12, 31), null),
+        assertInvalid(
+                new CreateTaskRequest("タイトル", null, "todo", null, LocalDate.of(1899, 12, 31), null),
                 "期限の日付が正しくありません");
     }
 
     @Test
     @DisplayName("期限は範囲の端の日付なら作れる（過去の日付も選べる R-11）")
     void createAcceptsDueDateAtRangeEdges() {
-        assertThat(taskService.create(1L, new CreateTaskRequest("タイトル", null, "todo", null,
-                LocalDate.of(1900, 1, 1), null)).dueDate()).isEqualTo(LocalDate.of(1900, 1, 1));
-        assertThat(taskService.create(1L, new CreateTaskRequest("タイトル", null, "todo", null,
-                LocalDate.of(9999, 12, 31), null)).dueDate()).isEqualTo(LocalDate.of(9999, 12, 31));
+        assertThat(
+                        taskService
+                                .create(
+                                        1L,
+                                        new CreateTaskRequest(
+                                                "タイトル",
+                                                null,
+                                                "todo",
+                                                null,
+                                                LocalDate.of(1900, 1, 1),
+                                                null))
+                                .dueDate())
+                .isEqualTo(LocalDate.of(1900, 1, 1));
+        assertThat(
+                        taskService
+                                .create(
+                                        1L,
+                                        new CreateTaskRequest(
+                                                "タイトル",
+                                                null,
+                                                "todo",
+                                                null,
+                                                LocalDate.of(9999, 12, 31),
+                                                null))
+                                .dueDate())
+                .isEqualTo(LocalDate.of(9999, 12, 31));
     }
 
     @Test
@@ -210,8 +248,8 @@ class TaskServiceCreateTest {
     void createRejectsTooManyLabelIds() {
         List<Long> many = LongStream.rangeClosed(1, 21).boxed().toList();
 
-        assertInvalid(new CreateTaskRequest("タイトル", null, "todo", null, null, many),
-                "選べないラベルが含まれています");
+        assertInvalid(
+                new CreateTaskRequest("タイトル", null, "todo", null, null, many), "選べないラベルが含まれています");
     }
 
     @Test
