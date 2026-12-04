@@ -1,4 +1,4 @@
-import { useId, type Ref } from 'react'
+import { useId, useRef, type Ref } from 'react'
 import { prioritySchema, taskStatusSchema, type Label } from '../../api/schemas'
 import {
   COLUMNS,
@@ -10,13 +10,15 @@ import {
 } from '../../lib/constants'
 import type { TaskFormValues } from '../../lib/taskForm'
 import { LabelChip } from './LabelChip'
+import { useTextLimit } from './useTextLimit'
 
 interface TaskFormFieldsProps {
   values: TaskFormValues
   /** 新しい値を丸ごと渡す（元の値は書き換えない） */
   onChange: (values: TaskFormValues) => void
   labels: Label[] | undefined
-  labelsFailed: boolean
+  /** ラベルを一度も読み込めなかったときの文。読み込めていれば null */
+  labelsError: string | null
   /** 小窓を開いたときに、カーソルをタイトル欄へ移すために使う */
   titleRef: Ref<HTMLInputElement>
 }
@@ -29,7 +31,7 @@ export function TaskFormFields({
   values,
   onChange,
   labels,
-  labelsFailed,
+  labelsError,
   titleRef,
 }: TaskFormFieldsProps) {
   const ids = {
@@ -39,9 +41,20 @@ export function TaskFormFields({
     priority: useId(),
     dueDate: useId(),
   }
+  const dueDateRef = useRef<HTMLInputElement>(null)
+  const titleProps = useTextLimit(values.title, TITLE_MAX_LENGTH, (title) => update('title', title))
+  const descriptionProps = useTextLimit(values.description, DESCRIPTION_MAX_LENGTH, (description) =>
+    update('description', description),
+  )
 
   function update<K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) {
     onChange({ ...values, [key]: value })
+  }
+
+  // 「消す」ボタンは押すと消えるので、カーソルは期限の欄に戻す
+  function clearDueDate() {
+    update('dueDate', '')
+    dueDateRef.current?.focus()
   }
 
   function toggleLabel(labelId: number) {
@@ -62,9 +75,7 @@ export function TaskFormFields({
           id={ids.title}
           type="text"
           aria-required="true"
-          maxLength={TITLE_MAX_LENGTH}
-          value={values.title}
-          onChange={(event) => update('title', event.target.value)}
+          {...titleProps}
           className={FIELD_CLASS}
         />
       </div>
@@ -73,14 +84,7 @@ export function TaskFormFields({
         <label htmlFor={ids.description} className={CAPTION_CLASS}>
           説明
         </label>
-        <textarea
-          id={ids.description}
-          rows={3}
-          maxLength={DESCRIPTION_MAX_LENGTH}
-          value={values.description}
-          onChange={(event) => update('description', event.target.value)}
-          className={FIELD_CLASS}
-        />
+        <textarea id={ids.description} rows={3} {...descriptionProps} className={FIELD_CLASS} />
       </div>
 
       <div className="grid grid-cols-3 gap-3">
@@ -125,10 +129,23 @@ export function TaskFormFields({
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={ids.dueDate} className={CAPTION_CLASS}>
-            期限
-          </label>
+          <div className="flex items-center justify-between">
+            <label htmlFor={ids.dueDate} className={CAPTION_CLASS}>
+              期限
+            </label>
+            {values.dueDate !== '' && (
+              <button
+                type="button"
+                aria-label="期限を消す"
+                onClick={clearDueDate}
+                className="rounded px-1 text-xs text-subtle underline hover:bg-column"
+              >
+                消す
+              </button>
+            )}
+          </div>
           <input
+            ref={dueDateRef}
             id={ids.dueDate}
             type="date"
             min={DUE_DATE_MIN}
@@ -144,7 +161,7 @@ export function TaskFormFields({
         <legend className={`${CAPTION_CLASS} mb-1 p-0`}>ラベル</legend>
         <LabelChoices
           labels={labels}
-          labelsFailed={labelsFailed}
+          labelsError={labelsError}
           selectedIds={values.labelIds}
           onToggle={toggleLabel}
         />
@@ -155,19 +172,15 @@ export function TaskFormFields({
 
 interface LabelChoicesProps {
   labels: Label[] | undefined
-  labelsFailed: boolean
+  labelsError: string | null
   selectedIds: number[]
   onToggle: (labelId: number) => void
 }
 
-/** ラベルの選択（複数可）。読み込めなくても、ラベルなしで作成はできる */
-function LabelChoices({ labels, labelsFailed, selectedIds, onToggle }: LabelChoicesProps) {
-  if (labelsFailed) {
-    return (
-      <p className="m-0 text-sm text-danger">
-        ラベルを読み込めませんでした（ラベルなしで作成できます）
-      </p>
-    )
+/** ラベルの選択（複数可）。読み込めなくても、作成や保存はできる */
+function LabelChoices({ labels, labelsError, selectedIds, onToggle }: LabelChoicesProps) {
+  if (labelsError !== null) {
+    return <p className="m-0 text-sm text-danger">{labelsError}</p>
   }
   if (labels === undefined) {
     return <p className="m-0 text-sm text-subtle">読み込み中</p>

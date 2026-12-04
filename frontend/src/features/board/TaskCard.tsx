@@ -42,7 +42,8 @@ export function TaskCard({ task, currentYear, onOpen, drag }: TaskCardProps) {
       // 編集でカラムが変わったとき、移ったカードを探してカーソルを当てるための目印
       data-task-id={task.id}
       className={`flex rounded-lg shadow-sm ring-1 ring-black/5 ${
-        task.completed ? 'bg-card-done opacity-70' : 'bg-white'
+        // 完了は背景と文字の色で表す。透かすと、文字が読みにくくなる（N-23）
+        task.completed ? 'bg-card-done' : 'bg-white'
       } ${drag?.isDragging ? 'opacity-40' : ''}`}
     >
       {onOpen ? (

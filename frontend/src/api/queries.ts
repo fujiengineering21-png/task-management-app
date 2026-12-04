@@ -2,11 +2,12 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query'
 import { z } from 'zod'
-import { ApiError, deleteJson, getJson, postJson, putJson } from './client'
+import { deleteJson, getJson, isTaskNotFound, postJson, putJson } from './client'
 import { moveTaskInList } from '../lib/moveTask'
 import {
   boardSchema,
@@ -104,7 +105,7 @@ export function useDeleteTask(boardId: number): UseMutationResult<void, Error, n
       try {
         await deleteJson(`/api/tasks/${taskId}`, z.null())
       } catch (error) {
-        if (error instanceof ApiError && error.code === 'TASK_NOT_FOUND') {
+        if (isTaskNotFound(error)) {
           return
         }
         throw error
@@ -124,12 +125,32 @@ export interface MoveTaskVariables {
   position: number
 }
 
+/** 続けて動かしている間の、1つのボードの控え。失敗したときの戻し先に使う */
+interface MoveSession {
+  /** サーバーで確定した並び（保存できた移動だけを反映したもの）。読み込む前に動かしたら undefined */
+  confirmed: Task[] | undefined
+  /** 途中で1つでも保存に失敗したか */
+  failed: boolean
+}
+
+// ボードを切り替えても混ざらないよう、データの置き場（QueryClient）とボードの番号ごとに持つ
+const moveSessions = new WeakMap<QueryClient, ReadonlyMap<number, MoveSession>>()
+
+function readMoveSession(client: QueryClient, boardId: number): MoveSession | undefined {
+  return moveSessions.get(client)?.get(boardId)
+}
+
+function writeMoveSession(client: QueryClient, boardId: number, session: MoveSession): void {
+  moveSessions.set(client, new Map(moveSessions.get(client)).set(boardId, session))
+}
+
 /**
  * タスクの置き場所を変える（PUT /api/tasks/{taskId}/position。D&D）。返すのは「動かす」関数。
  * - 呼んだその場で画面の並びを変え、裏でサーバーに送る（R-24）。手を離した描画で、もう新しい並びになるようにする
+ * - 同じボードの保存は、1つずつ順番に送る（同時に送ると、サーバーに届く順が入れ替わることがあるため）
  * - 失敗したら onError で知らせる（続けて動かしても、どの失敗も知らせる）
- * - 失敗したときは元の並びに戻す。ただし、ほかの移動を送っている途中なら戻さず、最後の読み直しに任せる
- *   （戻すと、その移動まで消えてしまうため）
+ * - 順番待ちが全部終わったとき、1つでも失敗していたら、サーバーで確定した並びに戻す（R-25）。
+ *   途中で戻すと、順番待ちの移動まで消えて見えるので、最後まで待つ
  * - 最後の移動が終わったら、サーバーの並びを読み直して、画面とずれないようにする
  */
 export function useMoveTask(
@@ -141,32 +162,52 @@ export function useMoveTask(
   const mutationKey = ['moveTask', boardId]
   const { mutate } = useMutation({
     mutationKey,
-    mutationFn: ({ taskId, status, position }: MoveTaskVariables & { previous?: Task[] }) =>
+    scope: { id: `moveTask-${boardId}` },
+    mutationFn: ({ taskId, status, position }: MoveTaskVariables) =>
       putJson(`/api/tasks/${taskId}/position`, { status, position }, taskSchema),
-    onError: (error, { previous }) => {
-      // 送っている途中の移動が自分だけなら、元の並びに戻す
-      if (previous && queryClient.isMutating({ mutationKey }) <= 1) {
-        queryClient.setQueryData(queryKey, previous)
+    onSuccess: (_saved, { taskId, status, position }) => {
+      const session = readMoveSession(queryClient, boardId)
+      if (session?.confirmed) {
+        const confirmed = moveTaskInList(session.confirmed, taskId, status, position)
+        writeMoveSession(queryClient, boardId, { ...session, confirmed })
+      }
+    },
+    onError: (error) => {
+      const session = readMoveSession(queryClient, boardId)
+      if (session) {
+        writeMoveSession(queryClient, boardId, { ...session, failed: true })
       }
       onError(error)
     },
     onSettled: () => {
-      if (queryClient.isMutating({ mutationKey }) <= 1) {
-        void queryClient.invalidateQueries({ queryKey })
+      // 自分のほかに順番待ちがあれば、あとの移動に任せる
+      if (queryClient.isMutating({ mutationKey }) > 1) {
+        return
       }
+      const session = readMoveSession(queryClient, boardId)
+      if (session?.failed && session.confirmed) {
+        queryClient.setQueryData(queryKey, session.confirmed)
+      }
+      void queryClient.invalidateQueries({ queryKey })
     },
   })
 
   return (variables) => {
-    const previous = queryClient.getQueryData<Task[]>(queryKey)
-    // 読み直しの途中なら止める。止めた読み直しで、先に変えた並びが上書きされないように、元に戻さない
-    void queryClient.cancelQueries({ queryKey }, { revert: false })
-    if (previous) {
+    const current = queryClient.getQueryData<Task[]>(queryKey)
+    // 送っている途中の移動がなければ、今の並びを「確定した並び」として控える
+    if (queryClient.isMutating({ mutationKey }) === 0) {
+      writeMoveSession(queryClient, boardId, { confirmed: current, failed: false })
+    }
+    // 読み直しの途中なら止める（遅れて届いた古い並びで、上書きされないように）。
+    // 止め方は既定（読み直しの前の状態に戻す）。戻すのはこの場ですぐ終わるので、下で変える並びは消えない。
+    // 戻さない指定（revert: false）にすると「読み込みの失敗」が記録され、接続エラーの表示が出てしまう
+    void queryClient.cancelQueries({ queryKey })
+    if (current) {
       queryClient.setQueryData(
         queryKey,
-        moveTaskInList(previous, variables.taskId, variables.status, variables.position),
+        moveTaskInList(current, variables.taskId, variables.status, variables.position),
       )
     }
-    mutate({ ...variables, previous })
+    mutate(variables)
   }
 }

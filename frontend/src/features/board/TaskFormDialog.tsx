@@ -22,8 +22,8 @@ interface TaskFormDialogProps {
   initialValues: TaskFormValues
   /** ボードのラベル。読み込み中は undefined */
   labels: Label[] | undefined
-  /** ラベルを読み込めなかった */
-  labelsFailed: boolean
+  /** ラベルを一度も読み込めなかったときの文。読み込めていれば null */
+  labelsError: string | null
   /** サーバーに送っている間は true。ボタンを押せなくし、Esc でも閉じない（R-24） */
   pending: boolean
   /** 送るのに失敗したときのエラー。なければ null */
@@ -47,7 +47,7 @@ export function TaskFormDialog({
   pendingLabel,
   initialValues,
   labels,
-  labelsFailed,
+  labelsError,
   pending,
   error,
   onSubmit,
@@ -93,7 +93,8 @@ export function TaskFormDialog({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!canSubmit) {
+    // Enter の連打は、ボタンが押せなくなる描き直しより先に届くことがある。送っている間は受け付けない
+    if (!canSubmit || submittingRef.current) {
       return
     }
     submittingRef.current = true
@@ -135,7 +136,7 @@ export function TaskFormDialog({
           values={values}
           onChange={setValues}
           labels={labels}
-          labelsFailed={labelsFailed}
+          labelsError={labelsError}
           titleRef={titleRef}
         />
 

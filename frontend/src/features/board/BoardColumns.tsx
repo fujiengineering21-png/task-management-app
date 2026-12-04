@@ -13,10 +13,10 @@ import {
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { useRef, useState } from 'react'
-import { errorMessage } from '../../api/client'
+import { errorMessage, isTaskNotFound } from '../../api/client'
 import { useMoveTask } from '../../api/queries'
 import type { Task, TaskStatus } from '../../api/schemas'
-import { COLUMNS } from '../../lib/constants'
+import { ALREADY_DELETED_MESSAGE, COLUMNS } from '../../lib/constants'
 import { filterByKeyword, hasKeyword } from '../../lib/filterByKeyword'
 import { groupByStatus } from '../../lib/groupByStatus'
 import { findDropTarget, moveTaskInList, placeOf } from '../../lib/moveTask'
@@ -58,9 +58,7 @@ export function BoardColumns({
   onOpenTask,
   onMoveError,
 }: BoardColumnsProps) {
-  const moveTask = useMoveTask(boardId, (error) =>
-    onMoveError(`並び替えを保存できませんでした（${errorMessage(error)}）`),
-  )
+  const moveTask = useMoveTask(boardId, (error) => onMoveError(moveErrorMessage(error)))
   // つかんでいる間だけ使う、見せるための並び（別のカラムへ移したところを先に見せる）
   const [preview, setPreview] = useState<Task[] | null>(null)
   const previewRef = useRef<Task[] | null>(null)
@@ -188,6 +186,14 @@ export function BoardColumns({
       </DragOverlay>
     </DndContext>
   )
+}
+
+/** 並び替えの失敗の文。ほかの人が削除していたカードなら、そう知らせる（R-28） */
+function moveErrorMessage(error: Error): string {
+  if (isTaskNotFound(error)) {
+    return ALREADY_DELETED_MESSAGE
+  }
+  return `並び替えを保存できませんでした（${errorMessage(error)}）`
 }
 
 /** 読み上げソフトに伝える文（D&D の各場面）。dnd-kit の初期値は英語なので、日本語にする（R-31） */

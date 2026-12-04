@@ -55,6 +55,16 @@ export function BoardScreen() {
     setKeyword('')
   }
 
+  // データを表示したまま、読み直しに失敗したとき。表示は残して、失敗を知らせる（R-26・F-52）
+  // タスクを一度も読めていないときは、下の中身の所に同じ表示が出るので、重ねない
+  const reloadFailed =
+    (boardsQuery.isRefetchError || tasksQuery.isRefetchError) && !tasksQuery.isLoadingError
+
+  function reload() {
+    void boardsQuery.refetch()
+    void tasksQuery.refetch()
+  }
+
   // 「解除」のボタンは押すと消えるので、フォーカスを検索欄に戻す（キーボードで続けて操作できるように）
   function clearKeyword() {
     setKeyword('')
@@ -120,6 +130,13 @@ export function BoardScreen() {
       </header>
       <ErrorBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
       <main className="flex-1 overflow-x-auto p-4">
+        {reloadFailed && (
+          <LoadError
+            error={tasksQuery.error ?? boardsQuery.error}
+            onRetry={reload}
+            retrying={boardsQuery.isFetching || tasksQuery.isFetching}
+          />
+        )}
         <BoardBody
           boardId={currentId}
           tasks={tasksQuery.data}

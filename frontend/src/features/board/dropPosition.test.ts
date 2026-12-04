@@ -1,6 +1,6 @@
-import type { ClientRect } from '@dnd-kit/core'
+import type { ClientRect, CollisionDetection } from '@dnd-kit/core'
 import { describe, expect, it } from 'vitest'
-import { resolvePointerDrop } from './dropPosition'
+import { findCollisions, resolvePointerDrop } from './dropPosition'
 
 /** 左上の位置と大きさから、四角を作る */
 function rect(left: number, top: number, width: number, height: number): ClientRect {
@@ -44,5 +44,33 @@ describe('resolvePointerDrop（マウスで離した場所から、落とし先�
     expect(resolvePointerDrop({ x: 310, y: 200 }, columns, cards)).toBeNull()
     expect(resolvePointerDrop({ x: 900, y: 200 }, columns, cards)).toBeNull()
     expect(resolvePointerDrop({ x: 100, y: 600 }, columns, cards)).toBeNull()
+  })
+})
+
+/** dnd-kit が落とし先の決め方に渡すもののうち、使う所だけを作る */
+function collisionArgs(
+  pointer: { x: number; y: number } | null,
+): Parameters<CollisionDetection>[0] {
+  const areas = [...columns, ...cards]
+  return {
+    pointerCoordinates: pointer,
+    collisionRect: rect(10, 110, 280, 60),
+    droppableContainers: areas.map(({ id }) => ({ id })),
+    droppableRects: new Map(areas.map((area) => [area.id, area.rect])),
+  } as unknown as Parameters<CollisionDetection>[0]
+}
+
+describe('findCollisions（D&D の落とし先の決め方）', () => {
+  it('マウスのときは、離した場所のカードやカラムにする', () => {
+    expect(findCollisions(collisionArgs({ x: 100, y: 130 }))).toEqual([{ id: 2 }])
+    expect(findCollisions(collisionArgs({ x: 400, y: 200 }))).toEqual([{ id: 'column:doing' }])
+  })
+
+  it('マウスがカラムの外なら、どこにも落とさない（R-15）', () => {
+    expect(findCollisions(collisionArgs({ x: 900, y: 200 }))).toEqual([])
+  })
+
+  it('キーボードのとき（矢印の位置がない）は、いちばん近いカードにする', () => {
+    expect(findCollisions(collisionArgs(null))[0]?.id).toBe(2)
   })
 })

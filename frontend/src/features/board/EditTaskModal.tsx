@@ -1,13 +1,11 @@
 import { useRef, useState } from 'react'
-import { ApiError } from '../../api/client'
+import { ApiError, isTaskNotFound } from '../../api/client'
 import { useBoardLabels, useDeleteTask, useUpdateTask } from '../../api/queries'
 import type { Task } from '../../api/schemas'
+import { ALREADY_DELETED_MESSAGE } from '../../lib/constants'
 import { toCreateTaskInput, toTaskFormValues, type TaskFormValues } from '../../lib/taskForm'
 import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { TaskFormDialog } from './TaskFormDialog'
-
-/** ほかの人が削除していたタスクを保存したときの文（R-28） */
-const ALREADY_DELETED_MESSAGE = 'このタスクはすでに削除されています'
 
 interface EditTaskModalProps {
   boardId: number
@@ -76,7 +74,12 @@ export function EditTaskModal({ boardId, task, onClose, onDeleted }: EditTaskMod
         pendingLabel="保存中…"
         initialValues={toTaskFormValues(task)}
         labels={labelsQuery.data}
-        labelsFailed={labelsQuery.isError}
+        // 前に読めた選択肢があれば、読み直しの失敗では消さない（isLoadingError は一度も読めていないときだけ）
+        labelsError={
+          labelsQuery.isLoadingError
+            ? 'ラベルを読み込めませんでした（今のラベルのまま保存します）'
+            : null
+        }
         pending={updateTask.isPending || deleteTask.isPending}
         error={toEditError(updateTask.error)}
         onSubmit={submit}
@@ -107,7 +110,7 @@ export function EditTaskModal({ boardId, task, onClose, onDeleted }: EditTaskMod
 
 /** タスクがもうないとき（サーバーは「タスクが見つかりません」）は、R-28 の文に置き換える */
 function toEditError(error: Error | null): unknown {
-  if (error instanceof ApiError && error.code === 'TASK_NOT_FOUND') {
+  if (isTaskNotFound(error)) {
     return new ApiError(error.code, ALREADY_DELETED_MESSAGE)
   }
   return error
