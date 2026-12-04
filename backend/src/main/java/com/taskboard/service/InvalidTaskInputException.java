@@ -6,6 +6,8 @@ package com.taskboard.service;
  */
 public class InvalidTaskInputException extends RuntimeException {
 
+    private static final long serialVersionUID = 1L;
+
     public InvalidTaskInputException(String message) {
         super(message);
     }

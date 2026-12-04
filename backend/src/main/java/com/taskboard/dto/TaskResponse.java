@@ -23,6 +23,11 @@ public record TaskResponse(
         LocalDate dueDate,
         List<LabelResponse> labels) {
 
+    /** 渡されたリストを外から書き換えられないように、複写して持つ。 */
+    public TaskResponse {
+        labels = List.copyOf(labels);
+    }
+
     public static TaskResponse from(Task task) {
         List<LabelResponse> labels =
                 task.getLabels().stream()

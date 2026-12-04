@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SpotBugs の指摘のうち、理由があって直さないもの。足すときは、理由を必ず書く -->
+<FindBugsFilter>
+    <!--
+      Spring が渡す部品（サービスなど）を、そのままフィールドに持つのは、Spring の標準の書き方。
+      複写はできないし、する必要もないので、部品を受け取るクラスに限って外す。
+    -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP2"/>
+        <Class name="~com\.taskboard\.(controller|config)\..*"/>
+    </Match>
+</FindBugsFilter>
