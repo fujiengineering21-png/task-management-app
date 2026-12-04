@@ -27,6 +27,11 @@ export class ApiError extends Error {
   }
 }
 
+/** 相手のタスクがもうない（ほかの人が削除した）という失敗か（R-28） */
+export function isTaskNotFound(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.code === 'TASK_NOT_FOUND'
+}
+
 /**
  * API とやりとりして、共通の包みをはずし、data が schema の形かを確かめて返す。
  * - fetch の失敗、時間切れ（REQUEST_TIMEOUT_MS）、JSON でない返事（バックエンドが止まっているときに Vite の中継が返す中身の空の 500 など）、

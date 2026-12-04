@@ -24,4 +24,10 @@ describe('ErrorBanner（画面の上に出す赤い文 R-25）', () => {
 
     expect(onDismiss).toHaveBeenCalledOnce()
   })
+
+  it('下へスクロールしていても見えるように、画面の上に固定する（R-25）', () => {
+    render(<ErrorBanner message="並び替えを保存できませんでした" onDismiss={() => {}} />)
+
+    expect(screen.getByRole('alert')).toHaveClass('fixed')
+  })
 })

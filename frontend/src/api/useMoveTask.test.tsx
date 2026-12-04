@@ -133,4 +133,92 @@ describe('useMoveTask（D&D の保存。先に画面を変える R-24）', () =>
     await waitFor(() => expect(placeIn(client, 2)).toEqual({ status: 'todo', position: 1 }))
     expect(placeIn(client, 5)).toEqual({ status: 'todo', position: 0 })
   })
+
+  it('前の保存が終わるまで、次の保存は送らない', async () => {
+    const first = holdPut(2, () => ok({ ...tasksByBoard[1][1], status: 'done', position: 0 }))
+    const second = holdPut(5, () => ok({ ...tasksByBoard[1][3], status: 'todo', position: 0 }))
+    const { wrapper } = setup()
+    const { result } = renderHook(() => useMoveTask(1, () => {}), { wrapper })
+
+    act(() => result.current({ taskId: 2, status: 'done', position: 0 }))
+    act(() => result.current({ taskId: 5, status: 'todo', position: 0 }))
+    await waitFor(() => expect(first.bodies).toHaveLength(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(second.bodies).toHaveLength(0)
+
+    first.respond()
+    await waitFor(() => expect(second.bodies).toHaveLength(1))
+    second.respond()
+  })
+
+  it('続けて動かして両方失敗し、読み直しもできないときは、最初の移動も残さない', async () => {
+    const first = holdPut(2, () => HttpResponse.error())
+    const second = holdPut(5, () => HttpResponse.error())
+    server.use(http.get('*/api/boards/1/tasks', () => HttpResponse.error()))
+    const onError = vi.fn()
+    const { client, wrapper } = setup()
+    const { result } = renderHook(
+      () => {
+        useBoardTasks(1)
+        return useMoveTask(1, onError)
+      },
+      { wrapper },
+    )
+
+    act(() => result.current({ taskId: 2, status: 'done', position: 0 }))
+    act(() => result.current({ taskId: 5, status: 'todo', position: 0 }))
+    // 返事の順番を決める（1つ目の失敗が先）
+    first.respond()
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1))
+    second.respond()
+
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(placeIn(client, 2)).toEqual({ status: 'todo', position: 1 }))
+    expect(placeIn(client, 5)).toEqual({ status: 'done', position: 0 })
+  })
+
+  it('読み直しの途中に動かしても、読み込みの失敗にしない（接続エラーを出さない）', async () => {
+    server.use(http.get('*/api/boards/1/tasks', () => new Promise<Response>(() => {})))
+    const put = holdPut(2, () => ok({ ...tasksByBoard[1][1], status: 'done', position: 0 }))
+    const { client, wrapper } = setup()
+    const { result } = renderHook(
+      () => {
+        useBoardTasks(1)
+        return useMoveTask(1, () => {})
+      },
+      { wrapper },
+    )
+    await waitFor(() => expect(client.getQueryState(KEY)?.fetchStatus).toBe('fetching'))
+
+    act(() => result.current({ taskId: 2, status: 'done', position: 0 }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(client.getQueryState(KEY)?.status).toBe('success')
+    expect(placeIn(client, 2)).toEqual({ status: 'done', position: 0 })
+    put.respond()
+  })
+
+  it('1つ目が保存でき、2つ目が失敗し、読み直しもできないときは、2つ目だけを戻す', async () => {
+    const first = holdPut(2, () => ok({ ...tasksByBoard[1][1], status: 'done', position: 0 }))
+    const second = holdPut(5, () => HttpResponse.error())
+    server.use(http.get('*/api/boards/1/tasks', () => HttpResponse.error()))
+    const onError = vi.fn()
+    const { client, wrapper } = setup()
+    const { result } = renderHook(
+      () => {
+        useBoardTasks(1)
+        return useMoveTask(1, onError)
+      },
+      { wrapper },
+    )
+
+    act(() => result.current({ taskId: 2, status: 'done', position: 0 }))
+    act(() => result.current({ taskId: 5, status: 'todo', position: 0 }))
+    first.respond()
+    second.respond()
+
+    await waitFor(() => expect(onError).toHaveBeenCalledOnce())
+    await waitFor(() => expect(placeIn(client, 5)).toEqual({ status: 'done', position: 1 }))
+    expect(placeIn(client, 2)).toEqual({ status: 'done', position: 0 })
+  })
 })

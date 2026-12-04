@@ -32,7 +32,12 @@ export function CreateTaskModal({ boardId, initialStatus, onClose }: CreateTaskM
       pendingLabel="作成中…"
       initialValues={initialTaskForm(initialStatus)}
       labels={labelsQuery.data}
-      labelsFailed={labelsQuery.isError}
+      // 前に読めた選択肢があれば、読み直しの失敗では消さない（isLoadingError は一度も読めていないときだけ）
+      labelsError={
+        labelsQuery.isLoadingError
+          ? 'ラベルを読み込めませんでした（ラベルなしで作成できます）'
+          : null
+      }
       pending={createTask.isPending}
       error={createTask.error}
       onSubmit={submit}

@@ -55,6 +55,9 @@ export const LABEL_COLOR_CLASSES: Record<LabelColor, string> = {
   blue: 'bg-label-blue text-white',
 }
 
+/** ほかの人が削除していたタスクを、保存や移動しようとしたときの文（R-28） */
+export const ALREADY_DELETED_MESSAGE = 'このタスクはすでに削除されています'
+
 /** 画面の一番上に常に出す案内（F-54） */
 export const DEMO_NOTICE =
   '公開デモです。誰でも編集でき、毎日午前4時に見本データへ戻ります。個人情報や本物の予定は入力しないでください'

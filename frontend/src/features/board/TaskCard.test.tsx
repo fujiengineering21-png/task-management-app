@@ -47,6 +47,13 @@ describe('TaskCard（カードの表示、R-08〜R-11）', () => {
     expect(within(card).getByText('請求書を送る')).toHaveClass('line-through')
   })
 
+  it('完了したカードは透かさず、背景と文字の色で表す（N-23 の読みやすさ）', () => {
+    const card = renderCard(makeTask({ id: 3, title: '請求書を送る', completed: true }))
+
+    expect(card).toHaveClass('bg-card-done')
+    expect(card).not.toHaveClass('opacity-70')
+  })
+
   it('完了していないタスクは「未完了」と読み上げる', () => {
     const card = renderCard(makeTask({ id: 4, title: '企画書を書く' }))
 

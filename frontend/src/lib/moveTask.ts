@@ -1,5 +1,6 @@
 import type { Task, TaskStatus } from '../api/schemas'
 import { COLUMNS } from './constants'
+import { columnOf } from './groupByStatus'
 
 /** タスクの置き場所：カラムと、そのカラムで上から何番目か（0 がいちばん上） */
 export interface TaskPlace {
@@ -22,13 +23,6 @@ function statusOfColumnDropId(id: string): TaskStatus | null {
   }
   const status = id.slice(COLUMN_DROP_PREFIX.length)
   return COLUMNS.find((column) => column.status === status)?.status ?? null
-}
-
-/** 1つのカラムのタスクを、上から順に並べる（position、同じなら番号の順） */
-function columnOf(tasks: readonly Task[], status: TaskStatus): Task[] {
-  return tasks
-    .filter((task) => task.status === status)
-    .sort((a, b) => a.position - b.position || a.id - b.id)
 }
 
 /** タスクがどのカラムの何番目にあるか。ないときは null */
