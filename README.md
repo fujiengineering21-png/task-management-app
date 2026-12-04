@@ -116,10 +116,16 @@ Docker Desktop を開いてから、上から順に起動します。**ポート
 
 | 対象 | 場所 | コマンド |
 |---|---|---|
-| APIサーバーのテスト | `backend/` | `./gradlew test` |
-| 画面のテスト | `frontend/` | `npm test`（カバレッジは `npm run coverage`。80% 以上が基準） |
-| 画面の書き方の点検 | `frontend/` | `npm run lint` |
+| **APIサーバーの点検（全部）** | `backend/` | `./gradlew check`（コンパイラの警告・書式・Checkstyle・SpotBugs・テスト・カバレッジ 80%） |
+| APIサーバーのテストだけ | `backend/` | `./gradlew test` |
+| APIサーバーの書式を直す | `backend/` | `./gradlew spotlessApply` |
+| **画面の点検（全部）** | `frontend/` | `npm run check`（lint・書式・型・テスト） |
+| 画面のカバレッジ | `frontend/` | `npm run coverage`（80% 以上が基準） |
+| 画面の書式を直す | `frontend/` | `npm run format` |
 | 画面のビルド（型のチェック込み） | `frontend/` | `npm run build` |
+
+- 道具の役割：書式は Spotless（画面は Prettier）、書き方とバグになりそうな所は Checkstyle・SpotBugs（画面は ESLint）。決まりは `backend/config/` と `frontend/eslint.config.js` にあります。
+- 画面のカバレッジは、分岐が基準の 80% にまだ届いていないため、`npm run check` には入れていません（テストを足してから入れます）。
 
 ---
 
