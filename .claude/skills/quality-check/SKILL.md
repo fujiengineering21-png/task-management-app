@@ -32,10 +32,10 @@ disallowed-tools: Edit Write NotebookEdit Agent
 
 「$ARGUMENTS」に「差分」が含まれていれば、
 次の3つが中心。
-- `git diff main...HEAD`
-- 未コミットの変更（`git diff HEAD`）
-- 未追跡のファイル（`git status --short` の
-  `??` の行）
+- `command git diff main...HEAD`
+- 未コミットの変更（`command git diff HEAD`）
+- 未追跡のファイル（`command git status --short`
+  の `??` の行）
 
 差分に関係する設定・資料・テストは、
 差分の外でも見る。
@@ -49,6 +49,10 @@ disallowed-tools: Edit Write NotebookEdit Agent
 
 1. 直さない。見つけた所は報告だけ。
    小さくて明らかでも直さない。
+   編集の道具（Edit・Write・NotebookEdit・
+   Agent）は、設定で使えなくしてある。
+   ただし Bash は止められない。だから、
+   決まり2と、決まり3の比較が最後の守り。
 2. ファイルや Git を書き換えるコマンドを
    使わない。
    - `npm run format`
@@ -66,11 +70,16 @@ disallowed-tools: Edit Write NotebookEdit Agent
 3. 最初と最後に、次を実行して結果を比べる。
    1つでも違ったら、報告の一番上に書く。
    ```bash
-   git rev-parse HEAD
-   git status --short
-   git diff HEAD | shasum
-   git ls-files --others --exclude-standard -z | xargs -0 shasum
+   command git rev-parse HEAD
+   command git status --short
+   command git diff HEAD | shasum
+   command git ls-files --others --exclude-standard -z | xargs -0 shasum
    ```
+   `git` は、すべて `command git` と書く。
+   このマシンでは、コマンド出力を縮める
+   ツール（RTK）が、ふつうの `git` の
+   出力を縮めて、差分の有無や中身が
+   見えなくなることがある。
 4. `.env` は開かない。
    秘密の文字は表示しない。
 5. アプリのサーバー（API・画面）は
@@ -88,46 +97,62 @@ disallowed-tools: Edit Write NotebookEdit Agent
 7. 記録のファイルも作らない（メモ・
    ログ・レポートなど）。
    結果は返事として返すだけ。
-   出力が長いときは、ファイルに保存せず
-   `tail` や `grep` で絞る。
+   `>` や `tee` でファイルに保存しない。
+   出力が長いときは、`| tail -n 80` や
+   `| grep` で絞る。
 
 ## 1. 点検を実行する
+
+サーバー → 画面の順に、**1つずつ**
+実行する。同時に動かさない。
+同時に動かすと CPU が足りなくなり、
+画面のテストが時間切れで落ちる。
 
 両方を必ず実行する。
 片方が失敗しても、もう片方も実行する。
 どちらも1〜2分かかるので、Bash の
 待ち時間（timeout）は 600000 にする。
 
-先にデータベースの状態を見る。
+最初に、データベースの状態とマシンの
+負荷を見る。負荷は報告に書く。
 
 ```bash
 /usr/local/bin/docker compose ps
+uptime
 ```
 
-サーバーと画面を実行する。
+サーバー（前回の結果を使い回さない）。
+終わってから、画面に進む。
 
 ```bash
-# サーバー（前回の結果を使い回さない）
 (
   cd backend || exit 1
   JDK=/opt/homebrew/opt/openjdk@25
   export JAVA_HOME=$JDK/libexec/openjdk.jdk/Contents/Home
-  ./gradlew check --rerun-tasks
+  set -o pipefail
+  ./gradlew check --rerun-tasks 2>&1 | tail -n 80
+  echo "サーバーの点検の終了コード: $?"
 )
-# 画面
+```
+
+画面。
+
+```bash
 (
   cd frontend || exit 1
   NODE_BIN=$(ls -d "$HOME"/.nvm/versions/node/v22*/bin | tail -1)
   export PATH="$NODE_BIN:$PATH"
-  npm run check
+  set -o pipefail
+  npm run check 2>&1 | tail -n 80
+  echo "画面の点検の終了コード: $?"
 )
 ```
 
 数字の読み方。
 
 - サーバーは、出力に件数が出ない。
-  次で読む。ファイルがなければ
-  「読めなかった」と書く。
+  リポジトリの直下で、次を実行して読む。
+  ファイルがなければ「読めなかった」と書く。
 
 ```bash
 python3 -I - <<'PY'
@@ -154,6 +179,25 @@ PY
 - 実行できなかったときは
   「実行できなかった」と書き、
   成功扱いにしない。
+
+### 失敗したとき
+
+原因を切り分ける診断をしてよい。
+例：`npx vitest run --maxWorkers=2`
+（同時に動かす数を絞る）。ただし、
+
+- 判定は、正式な点検（上の2つ）の結果で
+  決める。診断で通っても「合格」にしない。
+- 診断はコマンドの引数だけで行い、
+  設定ファイルは書き換えない。
+- 時間切れ（`testTimeout`）を延ばす案は
+  出さない（「隠す」の1つ）。
+  実行の順番や、同時に動かす数で直す案を
+  出す。
+- マシンの負荷が高いときは、原因の
+  プロセスを止めず、報告に書くだけにする。
+- 診断に使ったコマンドと結果を、
+  報告に書く。
 
 ## 2. エラーを直さずに隠していないか
 
@@ -200,24 +244,25 @@ scripts、`eslint.config.js`、
 - 待ち時間や回数を増やしてごまかす
 
 ### 調べ方
-- 設定は `git log -p -- <ファイル>` で、
-  いつ何をゆるめたかを見る。
+- 設定は `command git log -p -- <ファイル>`
+  で、いつ何をゆるめたかを見る。
 - 減ったテストは、先に次で一覧にする。
   2列目（消えた行数）が1列目（足した
   行数）より多いファイルが怪しい。
 
 ```bash
-git log --numstat --format='%h %s' \
+command git log --numstat --format='%h %s' \
   -- '*Test.java' '*.test.ts' '*.test.tsx'
 ```
 
 - 怪しいファイルだけ、
-  `git log -p -- <ファイル>` で中身を見る。
+  `command git log -p -- <ファイル>` で
+  中身を見る。
 - ファイルごと消されたテストは、
   次で探す。
 
 ```bash
-git log --diff-filter=D --name-only --oneline \
+command git log --diff-filter=D --name-only --oneline \
   -- '*Test.java' '*.test.ts' '*.test.tsx'
 ```
 
