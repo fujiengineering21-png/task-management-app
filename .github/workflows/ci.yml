@@ -1,0 +1,75 @@
+# 自動点検：PR と main への push のたびに、手元と同じ点検を GitHub 上で動かす
+#   画面　　：npm run check（lint → 書式 → 型 → テスト → カバレッジ 80%）
+#   サーバー：./gradlew check（書式 → 規約 → バグ検出 → テスト → カバレッジ 80%）
+# 秘密は使わない。権限は読み取りだけ。使う部品は GitHub 公式（actions/*）のものだけ。
+# 赤になったら、原因を直す。「手順を消す」「continue-on-error を付ける」で通さない。
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# 読み取りだけ（コードを書き換えたり、GitHub に送ったりできない）
+permissions:
+  contents: read
+
+# 同じ PR に続けて push したら、古い実行は止める（main の実行は止めない）
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # job の名前（name）は、あとで「必須の点検」に指定するときの名前になる。変えない
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 版を記録する
+        run: node --version && npm --version
+      - name: 部品を入れる（package-lock.json のとおりに）
+        run: npm ci
+      - name: 画面の点検
+        run: npm run check
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # 手元と同じ手順：.env.example から .env を作り、compose.yaml のデータベースを起動する
+      # .env.example は見本の値だけ（秘密ではない）。この .env は、この実行の中にしかない
+      - name: データベースを起動する（PostgreSQL 17・127.0.0.1:5433）
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait --wait-timeout 120
+          docker compose ps
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+      - name: 版を記録する
+        run: java -version
+      - name: サーバーの点検
+        working-directory: backend
+        run: ./gradlew check --console=plain
+      - name: 失敗したとき：データベースのログ
+        if: failure()
+        run: docker compose logs --tail 50 db
