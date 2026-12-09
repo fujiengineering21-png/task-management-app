@@ -70,6 +70,32 @@ jobs:
       - name: サーバーの点検
         working-directory: backend
         run: ./gradlew check --console=plain
+      # Gradle は件数を出さないので、結果のファイルを読んで記録する（実際に動いた印。失敗しても読む）
+      - name: 結果の数字を記録する（件数・カバレッジ）
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import csv, glob, os
+          import xml.etree.ElementTree as ET
+          files = sorted(glob.glob('backend/build/test-results/test/*.xml'))
+          if not files:
+              print('テスト結果のファイルがありません（点検が途中で止まった）')
+          else:
+              t = f = s = 0
+              for p in files:
+                  r = ET.parse(p).getroot()
+                  t += int(r.get('tests'))
+                  f += int(r.get('failures')) + int(r.get('errors'))
+                  s += int(r.get('skipped'))
+              print(f'サーバーのテスト: {t} 件 / 失敗 {f} / 飛ばした {s}')
+          csv_path = 'backend/build/reports/jacoco/test/jacocoTestReport.csv'
+          if os.path.exists(csv_path):
+              rows = list(csv.DictReader(open(csv_path)))
+              for k in ('LINE', 'BRANCH'):
+                  c = sum(int(r[k + '_COVERED']) for r in rows)
+                  m = sum(int(r[k + '_MISSED']) for r in rows)
+                  print(f'カバレッジ {k}: {c} / {c + m} = {100 * c / (c + m):.1f}%')
+          PY
       - name: 失敗したとき：データベースのログ
         if: failure()
         run: docker compose logs --tail 50 db
