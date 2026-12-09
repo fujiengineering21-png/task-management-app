@@ -1,5 +1,7 @@
 # TaskBoard（Trello風タスク管理アプリ）
 
+[![CI](https://github.com/fujiengineering21-png/task-management-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fujiengineering21-png/task-management-app/actions/workflows/ci.yml)
+
 タスクを「未着手 → 作業中 → 完了」の3つのカラムで見える化する、Trello風のタスク管理アプリです。
 AIエンジニアコース（スクール）初級編の課題1作目として、要件定義から設計・実装・公開までを、Claude Code と一緒に進めています。
 
@@ -127,6 +129,7 @@ Docker Desktop を開いてから、上から順に起動します。**ポート
 | 画面のビルド（型のチェック込み） | `frontend/` | `npm run build` |
 
 - 道具の役割：書式は Spotless（画面は Prettier）、書き方とバグになりそうな所は Checkstyle・SpotBugs（画面は ESLint）。決まりは `backend/config/` と `frontend/eslint.config.js` にあります。
+- **自動点検（GitHub Actions）**：PR を作るたび、main に反映するたびに、上の2つの点検（`./gradlew check` と `npm run check`）が GitHub 上で自動で動きます（設定は `.github/workflows/ci.yml`）。画面は `frontend`、サーバーは `backend` という名前で並行して動き、結果は PR の「Checks」に ✓（成功）か ✗（失敗）で出ます。空のデータベースから、手元と同じ手順で動かすので、「自分の PC でだけ動く」を見つけられます。✗ のときは、ログを開いて原因を直します（手順を消したり、基準を下げたりして通さない）。まだ「必須の点検」にはしていません（緑が数回続いてから決めます）。
 
 ---
 
