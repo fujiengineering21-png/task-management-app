@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -30,12 +31,15 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
 
 @WebMvcTest(TaskController.class)
 class TaskControllerTest {
@@ -199,10 +203,10 @@ class TaskControllerTest {
     }
 
     @Test
-    @DisplayName("入力が正しくないときは 400 と、何が正しくないかの日本語のメッセージを返す")
+    @DisplayName("service が断った中身（そのボードにないラベル）は 400 と、日本語のメッセージを返す")
     void createTaskReturns400WhenInputInvalid() throws Exception {
         when(taskService.create(eq(1L), any()))
-                .thenThrow(new InvalidTaskInputException("タイトルを入力してください"));
+                .thenThrow(new InvalidTaskInputException("選べないラベルが含まれています"));
 
         mockMvc.perform(
                         post("/api/boards/1/tasks")
@@ -211,7 +215,7 @@ class TaskControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.error.message").value("タイトルを入力してください"));
+                .andExpect(jsonPath("$.error.message").value("選べないラベルが含まれています"));
     }
 
     @Test
@@ -265,8 +269,36 @@ class TaskControllerTest {
                                 .contentType(MediaType.TEXT_PLAIN)
                                 .content("title=a"))
                 .andExpect(status().isUnsupportedMediaType())
+                .andExpect(header().doesNotExist("Accept"))
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    @DisplayName("URL の番号以外で起きた型の変換の失敗は、プログラム側の間違いなので 500 のまま")
+    void conversionErrorOtherThanPathStays500() throws Exception {
+        when(taskService.findById(3L))
+                .thenThrow(new TypeMismatchException("internal detail", Integer.class));
+
+        mockMvc.perform(get("/api/tasks/3"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
+                .andExpect(content().string(not(containsString("internal detail"))));
+    }
+
+    @Test
+    @DisplayName("Spring が番号を決めた 5xx は、その番号のまま、内部情報を含まない日本語のメッセージを返す")
+    void springServerErrorKeepsStatusWithoutDetails() throws Exception {
+        when(taskService.findById(3L))
+                .thenThrow(
+                        new ResponseStatusException(
+                                HttpStatus.SERVICE_UNAVAILABLE, "internal detail"));
+
+        mockMvc.perform(get("/api/tasks/3"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_ERROR"))
+                .andExpect(content().string(not(containsString("internal detail"))));
     }
 
     @Test
@@ -332,10 +364,10 @@ class TaskControllerTest {
     }
 
     @Test
-    @DisplayName("書き換えの入力が正しくないときは 400 と日本語のメッセージを返す")
+    @DisplayName("書き換えで service が断った中身（そのボードにないラベル）も、400 と日本語のメッセージを返す")
     void updateTaskReturns400WhenInputInvalid() throws Exception {
         when(taskService.update(eq(3L), any()))
-                .thenThrow(new InvalidTaskInputException("タイトルを入力してください"));
+                .thenThrow(new InvalidTaskInputException("選べないラベルが含まれています"));
 
         mockMvc.perform(
                         put("/api/tasks/3")
@@ -343,7 +375,7 @@ class TaskControllerTest {
                                 .content(CREATE_BODY))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.error.message").value("タイトルを入力してください"));
+                .andExpect(jsonPath("$.error.message").value("選べないラベルが含まれています"));
     }
 
     @Test
@@ -416,8 +448,6 @@ class TaskControllerTest {
     @DisplayName("置き場所の変更で、タスクがなければ 404、中身が正しくなければ 400 を返す")
     void moveTaskReturnsErrors() throws Exception {
         when(taskService.move(eq(9999L), any())).thenThrow(new TaskNotFoundException(9999L));
-        when(taskService.move(eq(3L), any()))
-                .thenThrow(new InvalidTaskInputException("置く位置の値が正しくありません"));
 
         mockMvc.perform(
                         put("/api/tasks/9999/position")
@@ -438,5 +468,7 @@ class TaskControllerTest {
                                 .content("{\"position\":\"abc\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_BODY"));
+        // 正しくない中身は、入口で断るので service まで届かない
+        verify(taskService, never()).move(eq(3L), any());
     }
 }

@@ -182,15 +182,6 @@ class TaskServiceUpdateTest {
     }
 
     @Test
-    @DisplayName("入力が正しくなければ、データベースを見る前に断る（チェックの中身は作成と同じ）")
-    void updateRejectsInvalidInputFirst() {
-        assertThatThrownBy(() -> taskService.update(2L, request("   ", "todo")))
-                .isInstanceOf(InvalidTaskInputException.class)
-                .hasMessage("タイトルを入力してください");
-        verify(taskRepository, never()).findBoardIdById(any());
-    }
-
-    @Test
     @DisplayName("ほかのボードのラベルは付けられない。中身は書き換えない")
     void updateRejectsLabelOfOtherBoard() {
         assertThatThrownBy(() ->

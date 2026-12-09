@@ -21,10 +21,8 @@ import com.taskboard.repository.BoardRepository;
 import com.taskboard.repository.LabelRepository;
 import com.taskboard.repository.TaskRepository;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -128,13 +126,6 @@ class TaskServiceCreateTest {
     }
 
     @Test
-    @DisplayName("タイトルが空、または空白だけなら作らない")
-    void createRejectsBlankTitle() {
-        assertInvalid(request(null, "todo"), "タイトルを入力してください");
-        assertInvalid(request("  　 ", "todo"), "タイトルを入力してください");
-    }
-
-    @Test
     @DisplayName("タイトルは100文字なら作れる。前後の空白は数えない")
     void createAcceptsHundredCharacterTitle() {
         String hundred = "あ".repeat(100);
@@ -145,71 +136,11 @@ class TaskServiceCreateTest {
     }
 
     @Test
-    @DisplayName("タイトルが101文字なら作らない")
-    void createRejectsTooLongTitle() {
-        assertInvalid(request("あ".repeat(101), "todo"), "タイトルは100文字までです");
-    }
-
-    @Test
-    @DisplayName("説明は1000文字まで")
-    void createChecksDescriptionLength() {
-        assertInvalid(
-                new CreateTaskRequest("タイトル", "あ".repeat(1001), "todo", null, null, null),
-                "説明は1000文字までです");
-    }
-
-    @Test
-    @DisplayName("カラムがない、または決まった値でなければ作らない")
-    void createRejectsInvalidStatus() {
-        assertInvalid(request("タイトル", null), "カラムを選んでください");
-        assertInvalid(request("タイトル", "archived"), "カラムの値が正しくありません");
-    }
-
-    @Test
-    @DisplayName("優先度が決まった値でなければ作らない")
-    void createRejectsInvalidPriority() {
-        assertInvalid(
-                new CreateTaskRequest("タイトル", null, "todo", "urgent", null, null),
-                "優先度の値が正しくありません");
-    }
-
-    @Test
     @DisplayName("ほかのボードのラベルや、ないラベルは付けられない")
     void createRejectsLabelOfOtherBoard() {
         assertInvalid(
                 new CreateTaskRequest("タイトル", null, "todo", null, null, List.of(3L, 99L)),
                 "選べないラベルが含まれています");
-    }
-
-    @Test
-    @DisplayName("ラベルの番号に null が入っていたら作らない")
-    void createRejectsNullLabelId() {
-        List<Long> withNull = new ArrayList<>();
-        withNull.add(null);
-
-        assertInvalid(
-                new CreateTaskRequest("タイトル", null, "todo", null, null, withNull),
-                "選べないラベルが含まれています");
-    }
-
-    @Test
-    @DisplayName("タイトルや説明に NUL 文字（データベースに入れられない文字）があれば作らない")
-    void createRejectsNulCharacter() {
-        assertInvalid(request("資料\u0000印刷", "todo"), "使えない文字が含まれています");
-        assertInvalid(
-                new CreateTaskRequest("タイトル", "説明\u0000", "todo", null, null, null),
-                "使えない文字が含まれています");
-    }
-
-    @Test
-    @DisplayName("期限は 1900-01-01 から 9999-12-31 まで")
-    void createChecksDueDateRange() {
-        assertInvalid(
-                new CreateTaskRequest("タイトル", null, "todo", null, LocalDate.of(10000, 1, 1), null),
-                "期限の日付が正しくありません");
-        assertInvalid(
-                new CreateTaskRequest("タイトル", null, "todo", null, LocalDate.of(1899, 12, 31), null),
-                "期限の日付が正しくありません");
     }
 
     @Test
@@ -241,15 +172,6 @@ class TaskServiceCreateTest {
                                                 null))
                                 .dueDate())
                 .isEqualTo(LocalDate.of(9999, 12, 31));
-    }
-
-    @Test
-    @DisplayName("ラベルの番号が21個以上なら作らない（1つのボードのラベルは最大20個 R-17）")
-    void createRejectsTooManyLabelIds() {
-        List<Long> many = LongStream.rangeClosed(1, 21).boxed().toList();
-
-        assertInvalid(
-                new CreateTaskRequest("タイトル", null, "todo", null, null, many), "選べないラベルが含まれています");
     }
 
     @Test

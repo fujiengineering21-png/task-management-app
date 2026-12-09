@@ -5,6 +5,7 @@ import com.taskboard.dto.CreateTaskRequest;
 import com.taskboard.dto.MoveTaskRequest;
 import com.taskboard.dto.TaskResponse;
 import com.taskboard.service.TaskService;
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,14 +45,14 @@ public class TaskController {
     @PostMapping("/boards/{boardId}/tasks")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TaskResponse> createTask(
-            @PathVariable Long boardId, @RequestBody CreateTaskRequest request) {
+            @PathVariable Long boardId, @Valid @RequestBody CreateTaskRequest request) {
         return ApiResponse.ok(taskService.create(boardId, request));
     }
 
     /** PUT /api/tasks/{taskId}：タスクを書き換える（全部の項目を置き換える）。200 と、書き換えたあとのタスクを返す。 */
     @PutMapping("/tasks/{taskId}")
     public ApiResponse<TaskResponse> updateTask(
-            @PathVariable Long taskId, @RequestBody CreateTaskRequest request) {
+            @PathVariable Long taskId, @Valid @RequestBody CreateTaskRequest request) {
         return ApiResponse.ok(taskService.update(taskId, request));
     }
 
@@ -65,7 +66,7 @@ public class TaskController {
     /** PUT /api/tasks/{taskId}/position：置き場所（カラムと順番）だけを変える（D&D）。200 と、動かしたあとのタスクを返す。 */
     @PutMapping("/tasks/{taskId}/position")
     public ApiResponse<TaskResponse> moveTask(
-            @PathVariable Long taskId, @RequestBody MoveTaskRequest request) {
+            @PathVariable Long taskId, @Valid @RequestBody MoveTaskRequest request) {
         return ApiResponse.ok(taskService.move(taskId, request));
     }
 }
