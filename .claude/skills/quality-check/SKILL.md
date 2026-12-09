@@ -30,8 +30,11 @@ disallowed-tools: Edit Write NotebookEdit Agent
 
 ## 範囲
 
-「$ARGUMENTS」に「差分」が含まれていれば、
+「$ARGUMENTS」の**最初の言葉**が「差分」なら、
 次の3つが中心。
+それ以外（空を含む）は、全体。
+最初の言葉のあとに書かれたことは、範囲とは
+別の補足の依頼として扱う。
 - `command git diff main...HEAD`
 - 未コミットの変更（`command git diff HEAD`）
 - 未追跡のファイル（`command git status --short`
@@ -39,7 +42,6 @@ disallowed-tools: Edit Write NotebookEdit Agent
 
 差分に関係する設定・資料・テストは、
 差分の外でも見る。
-「差分」が含まれていなければ、全体。
 
 **差分の範囲で、3つとも空なら判定しない。**
 点検も実行せず、「差分がないので判定
@@ -51,6 +53,9 @@ disallowed-tools: Edit Write NotebookEdit Agent
    小さくて明らかでも直さない。
    編集の道具（Edit・Write・NotebookEdit・
    Agent）は、設定で使えなくしてある。
+   道具の一覧には見えても、呼ぶと
+   「許可が拒否された」と出る（試運転で
+   確認済み）。使おうとしなくてよい。
    ただし Bash は止められない。だから、
    決まり2と、決まり3の比較が最後の守り。
 2. ファイルや Git を書き換えるコマンドを
@@ -74,7 +79,13 @@ disallowed-tools: Edit Write NotebookEdit Agent
    command git status --short
    command git diff HEAD | shasum
    command git ls-files --others --exclude-standard -z | xargs -0 shasum
+   command git for-each-ref | shasum
+   command git stash list | shasum
+   command git config --local --list | shasum
    ```
+   下の3行は、ブランチ・タグ・GitHub への
+   送信、stash、設定の変更を見つけるため。
+   設定の中身は表示せず、指紋だけを使う。
    `git` は、すべて `command git` と書く。
    このマシンでは、コマンド出力を縮める
    ツール（RTK）が、ふつうの `git` の
@@ -90,7 +101,11 @@ disallowed-tools: Edit Write NotebookEdit Agent
    だけ実行する（ポートは変えない。
    `down` は使わない）。
    Docker 自体が止まっているときは
-   起動せず、「実行できなかった」と書く。
+   起動しない。サーバーの点検は実行せず
+   （実行すると結合テストが落ちて、本当の
+   不合格と区別できなくなる）、「実行
+   できなかった」と書く。判定は「判定
+   できない」。画面の点検は実行する。
 6. コードやログを外のサービスへ送らない。
    `gh`・`curl`・Web の検索や取得・
    メールやチャットの道具は使わない。
@@ -140,7 +155,7 @@ uptime
 ```bash
 (
   cd frontend || exit 1
-  NODE_BIN=$(ls -d "$HOME"/.nvm/versions/node/v22*/bin | tail -1)
+  NODE_BIN=$(ls -d "$HOME"/.nvm/versions/node/v22*/bin | sort -V | tail -1)
   export PATH="$NODE_BIN:$PATH"
   set -o pipefail
   npm run check 2>&1 | tail -n 80
