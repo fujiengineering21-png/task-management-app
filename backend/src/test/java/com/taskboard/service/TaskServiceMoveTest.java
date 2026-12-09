@@ -2,11 +2,8 @@ package com.taskboard.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.taskboard.dto.MoveTaskRequest;
@@ -153,29 +150,6 @@ class TaskServiceMoveTest {
         order.verify(taskRepository).findBoardIdById(2L);
         order.verify(boardRepository).findByIdForUpdate(1L);
         order.verify(taskRepository).findWithLabelsById(2L);
-    }
-
-    @Test
-    @DisplayName("置く位置がない・マイナスのときは断る")
-    void moveRejectsMissingOrNegativePosition() {
-        assertThatThrownBy(() -> taskService.move(2L, new MoveTaskRequest("doing", null)))
-                .isInstanceOf(InvalidTaskInputException.class)
-                .hasMessage("置く位置を指定してください");
-        assertThatThrownBy(() -> taskService.move(2L, new MoveTaskRequest("doing", -1)))
-                .isInstanceOf(InvalidTaskInputException.class)
-                .hasMessage("置く位置の値が正しくありません");
-        verify(taskRepository, never()).findBoardIdById(any());
-    }
-
-    @Test
-    @DisplayName("カラムがない・決まった値でないときは断る（作成と同じ文）")
-    void moveRejectsInvalidStatus() {
-        assertThatThrownBy(() -> taskService.move(2L, new MoveTaskRequest(null, 0)))
-                .isInstanceOf(InvalidTaskInputException.class)
-                .hasMessage("カラムを選んでください");
-        assertThatThrownBy(() -> taskService.move(2L, new MoveTaskRequest("archived", 0)))
-                .isInstanceOf(InvalidTaskInputException.class)
-                .hasMessage("カラムの値が正しくありません");
     }
 
     @Test

@@ -71,10 +71,10 @@ public class TaskService {
 
     /**
      * タスクを作って、選んだカラムの一番下に入れる（F-10, R-01）。番号（id）はデータベースが付ける。
-     * 順番：中身のチェック → ボードをロック → 件数の上限 → ラベルのチェック → position を決めて保存。
+     * 順番：ボードをロック → 件数の上限 → ラベルのチェック → position を決めて保存（中身のチェックは入口で済んでいる）。
      * 全部を1つのトランザクションで行い、ロックは保存が終わるまで続く。
      *
-     * @throws InvalidTaskInputException 中身が正しくない
+     * @throws InvalidTaskInputException そのボードにないラベルがある
      * @throws BoardNotFoundException    ボードがない
      * @throws TaskLimitExceededException ボードのタスクが上限に達している
      */
@@ -108,10 +108,10 @@ public class TaskService {
     /**
      * タスクを書き換える（F-11）。全部の項目を置き換え、チェックとボードは変えない。
      * カラムを変えたら移動先の一番下に入れ（R-04）、移動元に残ったタスクを 0 から振り直す。
-     * 順番：中身のチェック → タスクのボードを調べる → ボードをロック → タスクを読み直す → ラベル → 書き換え → 振り直し。
+     * 順番：タスクのボードを調べる → ボードをロック → タスクを読み直す → ラベル → 書き換え → 振り直し。
      * ロックのあとに読み直すのは、待っている間にほかの人が削除・書き換えをしているかもしれないため。
      *
-     * @throws InvalidTaskInputException 中身が正しくない
+     * @throws InvalidTaskInputException そのボードにないラベルがある
      * @throws TaskNotFoundException     タスクがない（ほかの人が削除した）
      */
     @Transactional
@@ -178,17 +178,16 @@ public class TaskService {
 
     /**
      * タスクの置き場所（カラムと順番）を変える（D&D：F-20・F-21）。タイトルなどほかの項目は変えない。
-     * 順番：中身のチェック → タスクのボードを調べる → ボードをロック → タスクを読み直す
+     * 順番：タスクのボードを調べる → ボードをロック → タスクを読み直す
      * → 移動元から抜く → 移動先の position 番目に差し込む → 移動元と移動先を 0 から振り直す。
      * position が移動先の件数より大きいときは、いちばん下に置く。
      *
-     * @throws InvalidTaskInputException 中身が正しくない
-     * @throws TaskNotFoundException     タスクがない（ほかの人が削除した）
+     * @throws TaskNotFoundException タスクがない（ほかの人が削除した）
      */
     @Transactional
     public TaskResponse move(Long taskId, MoveTaskRequest request) {
-        TaskStatus to = TaskInput.status(request.status());
-        int requested = movePosition(request.position());
+        TaskStatus to = TaskStatus.fromValue(request.status());
+        int requested = request.position();
         Long boardId =
                 taskRepository
                         .findBoardIdById(taskId)
@@ -217,17 +216,6 @@ public class TaskService {
         }
         renumber(source);
         return TaskResponse.from(task);
-    }
-
-    /** 置く位置をチェックして取り出す。ない・マイナスなら InvalidTaskInputException。 */
-    private static int movePosition(Integer raw) {
-        if (raw == null) {
-            throw new InvalidTaskInputException("置く位置を指定してください");
-        }
-        if (raw < 0) {
-            throw new InvalidTaskInputException("置く位置の値が正しくありません");
-        }
-        return raw;
     }
 
     /** 1つのカラムのタスクを順番どおりに取り出す。指定したタスク自身は除く。 */
@@ -260,7 +248,7 @@ public class TaskService {
                 labelRepository.findAllByBoardId(boardId).stream()
                         .collect(Collectors.toMap(Label::getId, Function.identity()));
         if (!boardLabels.keySet().containsAll(labelIds)) {
-            throw new InvalidTaskInputException(TaskInput.INVALID_LABEL_MESSAGE);
+            throw new InvalidTaskInputException(CreateTaskRequest.INVALID_LABEL_MESSAGE);
         }
         return labelIds.stream().map(boardLabels::get).collect(Collectors.toUnmodifiableSet());
     }
