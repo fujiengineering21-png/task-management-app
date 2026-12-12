@@ -1,0 +1,57 @@
+# TaskBoard の公開用の構成（サーバー1台で、画面・API・DB の3つを動かす）
+# 起動：docker compose -f compose.prod.yaml up -d --build ／ 停止：docker compose -f compose.prod.yaml stop
+# 開発用の compose.yaml とは別の名前にしてあるので、開発用のデータベースには触れない
+name: taskboard-prod
+
+# 動作の記録（ログ）でディスクがいっぱいにならないようにする
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?.env がありません}
+      POSTGRES_USER: ${POSTGRES_USER:?.env がありません}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env がありません}
+    # ポートは外に出さない（API の箱からだけつながる）
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      # メモリ2GBのサーバーに合わせて、Java が使う量の上限を決める
+      JAVA_TOOL_OPTIONS: -Xmx384m
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      # 外に開くのは画面の 80 番だけ。指定がなければ、この PC の中からだけ開ける
+      - "${TASKBOARD_WEB_BIND:-127.0.0.1}:80:80"
+    depends_on:
+      - api
+
+volumes:
+  db-data:

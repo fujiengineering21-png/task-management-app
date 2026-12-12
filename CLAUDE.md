@@ -42,6 +42,7 @@ GitHub での作業は「イシュー → ブランチ → コミット → PR �
 | APIサーバー | 8080 |
 | 画面（Vite） | 5173 |
 | データベース（Docker） | 5433 |
+| 公開用の構成の画面（nginx。`compose.prod.yaml`） | 80 |
 
 - **別のポートで起動しない。** 一時的にも、確認のためでもしない。画面の中継先・文書の URL・ブックマークがこの番号を前提にしていて、番号を変えると古いサーバーや別のサーバーを見て確かめたつもりになるため。
 - してはいけないこと：`--port`（Vite）、`--server.port`・`-Dserver.port`・`SERVER_PORT=`（Spring Boot）、`TASKBOARD_DB_PORT=`（Docker）で番号を変える。`vite.config.ts`・`application.properties`・`compose.yaml`・`.env` のポート番号を書き換える。Vite が勝手に選んだ別の番号（5174 など）をそのまま使う。
