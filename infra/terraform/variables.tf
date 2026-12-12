@@ -1,0 +1,45 @@
+variable "region" {
+  description = "作る場所（東京）"
+  type        = string
+  default     = "ap-northeast-1"
+}
+
+variable "instance_type" {
+  description = "EC2 の大きさ"
+  type        = string
+  default     = "t3.micro"
+}
+
+variable "my_ip_cidr" {
+  description = "22番と80番を開ける、自分の IP（例：203.0.113.10/32）。terraform.tfvars に書く"
+  type        = string
+
+  # 間違って広い範囲（0.0.0.0/0 など）を開けないように、1つの IP（/32）だけを許す
+  validation {
+    condition     = can(cidrhost(var.my_ip_cidr, 0)) && endswith(var.my_ip_cidr, "/32")
+    error_message = "自分の IP を1つだけ、/32 を付けて指定してください。"
+  }
+}
+
+variable "public_key_path" {
+  description = "SSH の公開鍵（.pub）の場所。秘密の鍵は指定しない"
+  type        = string
+  default     = "~/.ssh/taskboard-aws.pub"
+
+  validation {
+    condition     = endswith(var.public_key_path, ".pub")
+    error_message = "公開鍵（末尾が .pub のファイル）を指定してください。"
+  }
+}
+
+variable "volume_size_gb" {
+  description = "サーバーのディスクの大きさ（GB）"
+  type        = number
+  default     = 12
+}
+
+variable "auto_stop_minutes" {
+  description = "起動してから自動で停止するまでの分（消し忘れ対策）"
+  type        = number
+  default     = 180
+}
