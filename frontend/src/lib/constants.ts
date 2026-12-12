@@ -59,5 +59,4 @@ export const LABEL_COLOR_CLASSES: Record<LabelColor, string> = {
 export const ALREADY_DELETED_MESSAGE = 'このタスクはすでに削除されています'
 
 /** 画面の一番上に常に出す案内（F-54） */
-export const DEMO_NOTICE =
-  '公開デモです。誰でも編集でき、毎日午前4時に見本データへ戻ります。個人情報や本物の予定は入力しないでください'
+export const DEMO_NOTICE = '学習用の公開です。個人情報や本物の予定は入力しないでください'
