@@ -1,0 +1,4 @@
+# これを terraform.tfvars という名前で写して、自分の値を書く。
+# terraform.tfvars は .gitignore に入っていて、GitHub には上がらない。
+# 自分の IP は https://checkip.amazonaws.com を開くと表示される。回線が変わったら書き直す
+my_ip_cidr = "203.0.113.10/32"

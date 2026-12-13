@@ -8,3 +8,11 @@
 .env
 .env.*
 !.env.example
+
+# Terraform の記録（AWS の資源の一覧）と、個人の値（自分の IP など）。GitHub には上げない
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
