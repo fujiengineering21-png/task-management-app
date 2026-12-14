@@ -84,6 +84,12 @@ resource "aws_ssm_parameter" "db_password" {
   value_wo_version = var.db_password_version
 }
 
+# RDS に渡す値は、保存した項目から読み直す。
+# 自動で作る値は実行のたびに変わるので、直接渡すと、片方だけ書き込んだとき（RDS の作成失敗や作り直し）にずれる
+ephemeral "aws_ssm_parameter" "db_password" {
+  arn = aws_ssm_parameter.db_password.arn
+}
+
 # --- データベース本体 ---
 
 resource "aws_db_instance" "main" {
@@ -99,8 +105,8 @@ resource "aws_db_instance" "main" {
 
   db_name             = local.db_name
   username            = local.db_username
-  password_wo         = ephemeral.random_password.db.result
-  password_wo_version = var.db_password_version
+  password_wo         = ephemeral.aws_ssm_parameter.db_password.value
+  password_wo_version = aws_ssm_parameter.db_password.value_wo_version
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.db.id]

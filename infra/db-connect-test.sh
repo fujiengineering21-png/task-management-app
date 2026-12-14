@@ -108,8 +108,11 @@ outsider)
   if result=$(aws ssm get-parameter --region "$region" --name "$param" \
     --with-decryption 2>&1 >/dev/null); then
     ng "部外者がパスワードを読めてしまった"
+  elif echo "$result" | grep -q "Unable to locate credentials"; then
+    # 通信の失敗や名前の間違いを「守れた」と数えないように、理由まで確かめる
+    ok "権限がないのでパスワードは読めない: $(echo "$result" | oneline)"
   else
-    ok "パスワードは読めない: $(echo "$result" | oneline)"
+    ng "想定と違う理由で失敗: $(echo "$result" | oneline)"
   fi
   ;;
 
