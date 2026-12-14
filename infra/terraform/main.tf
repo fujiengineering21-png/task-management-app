@@ -1,5 +1,6 @@
-# EC2 1台と、その付き物（ファイアウォール・SSH の公開鍵）だけを作る。
-# RDS・ロードバランサー・NAT ゲートウェイ・固定 IP は作らない。
+# EC2（ウェブサーバー）と、その付き物（ファイアウォール・SSH の公開鍵）。
+# データベースは rds.tf、EC2 の権限は iam.tf。
+# ロードバランサー・NAT ゲートウェイ・固定 IP は作らない。
 
 # Amazon Linux 2023 の最新のイメージ番号を、AWS の公開の一覧から読む
 data "aws_ssm_parameter" "al2023" {
@@ -55,6 +56,8 @@ resource "aws_instance" "app" {
   instance_type          = var.instance_type
   key_name               = aws_key_pair.admin.key_name
   vpc_security_group_ids = [aws_security_group.app.id]
+  # データベースのパスワードを読むための権限（iam.tf）
+  iam_instance_profile = aws_iam_instance_profile.app.name
 
   associate_public_ip_address = true
   # サーバーの中で shutdown したら、削除ではなく停止にする
@@ -63,6 +66,7 @@ resource "aws_instance" "app" {
   # 最初の起動で1回だけ動く準備（ソフトのインストールと自動停止）
   user_data = templatefile("${path.module}/user_data.sh", {
     auto_stop_minutes = var.auto_stop_minutes
+    region            = var.region
   })
 
   # CPU を使い切っても遅くしない設定（超えた分は少額の追加料金）
