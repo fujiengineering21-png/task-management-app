@@ -131,7 +131,8 @@ for _ in $(seq 1 10); do
 done
 [ "$code" = "$expect" ] && ok "/api は中継されている：HTTP ${code}（想定どおり）" || ng "/api の応答が想定と違う：HTTP ${code}（想定は ${expect}）"
 # 8080 番は、この中（127.0.0.1）だけで待ち受ける。外向き（0.0.0.0 など）で開いていたら危ない
-if ss -ltn | awk '{print $4}' | grep -E ':8080$' | grep -v '^127\.0\.0\.1:' > /dev/null; then
+# Java は 127.0.0.1 を「[::ffff:127.0.0.1]」と書くことがある。どちらも中だけなので、外向きには数えない
+if ss -ltn | awk '{print $4}' | grep -E ':8080$' | grep -vE '^(\[::ffff:)?127\.0\.0\.1\]?:' > /dev/null; then
   ng "8080 番が、外向きに開いている"
 else
   ok "8080 番は、外向きには開いていない"
