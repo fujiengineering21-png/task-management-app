@@ -8,6 +8,9 @@
 # 元に戻すとき（アプリを止めたあとで。そのユーザーが作ったテーブル＝データも消える）：
 #   ... 'bash -s -- <RDSのホスト名> --drop' < infra/deploy/create-app-db-user.sh
 #
+# 前提：EC2 は、ふだん管理者のパスワードを読めない（iam.tf）。このスクリプトを流す前に、
+#   Terraform で allow_admin_password_read = true にして apply し、終わったら false に戻して apply する
+#
 # パスワードの扱い：
 #   管理者用とアプリ用の2つを、EC2 の権限（IAM ロール）で SSM から読み、環境変数だけで渡す。
 #   画面には出さない（長さだけ表示）。ファイルにも、コマンドの引数にも書かない。

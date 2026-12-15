@@ -1,5 +1,8 @@
-# EC2 に持たせる権限。データベースのパスワード2項目（管理者用とアプリ用）を読むことだけを許す。
-# アクセスキーをサーバーに置かずに済む
+# EC2 に持たせる権限。ふだんは、アプリ用のデータベースのパスワード1項目を読むことだけを許す。
+# アクセスキーをサーバーに置かずに済む。
+# 管理者のパスワードは読ませない（アプリが乗っ取られても、管理者として DB に入られないように）。
+# DB ユーザーの作り直しなど、管理の作業のときだけ allow_admin_password_read = true にして apply し、
+# 終わったら false に戻して apply する
 
 data "aws_iam_policy_document" "ec2_assume" {
   statement {
@@ -20,10 +23,10 @@ resource "aws_iam_role" "app" {
 data "aws_iam_policy_document" "read_db_password" {
   statement {
     actions = ["ssm:GetParameter"]
-    resources = [
-      aws_ssm_parameter.db_password.arn,
-      aws_ssm_parameter.db_app_password.arn,
-    ]
+    resources = concat(
+      [aws_ssm_parameter.db_app_password.arn],
+      var.allow_admin_password_read ? [aws_ssm_parameter.db_password.arn] : [],
+    )
   }
 }
 

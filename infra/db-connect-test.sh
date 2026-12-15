@@ -6,6 +6,8 @@
 #   outsider … 部外者役。届かないこと、パスワードを読めないことを確かめる
 #
 # パスワードは、画面にも記録にも出さない
+# 前提（app）：管理者のパスワードを使う。EC2 はふだん読めないので（iam.tf）、
+#   Terraform で allow_admin_password_read = true にして apply してから流し、終わったら false に戻す
 set -uo pipefail
 
 role="${1:?app か outsider を指定してください}"
