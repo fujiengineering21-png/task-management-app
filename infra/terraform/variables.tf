@@ -56,6 +56,18 @@ variable "db_password_version" {
   default     = 1
 }
 
+variable "db_app_password_version" {
+  description = "アプリ用ユーザーのパスワードを作り直したいときに、1 増やす"
+  type        = number
+  default     = 1
+}
+
+variable "allow_admin_password_read" {
+  description = "EC2 に管理者のパスワードを読ませるか。DB ユーザーの作り直しなど、管理の作業のときだけ true にする"
+  type        = bool
+  default     = false
+}
+
 variable "enable_outsider_test" {
   description = "部外者役の EC2 を作るか。接続テストのときだけ true にする"
   type        = bool

@@ -16,3 +16,7 @@
 *.tfvars
 *.tfplan
 crash.log
+
+# 本番用の設定（接続先の RDS など）。GitHub には上げない（見本の .example だけを上げる）
+# パスワードはこのファイルにも書かない（${TASKBOARD_DB_PASSWORD} で環境変数から読む）
+backend/src/main/resources/application-production.yml

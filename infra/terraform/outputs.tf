@@ -31,6 +31,11 @@ output "jdbc_url" {
   value       = "jdbc:postgresql://${aws_db_instance.main.address}:5432/${local.db_name}?sslmode=verify-full&sslrootcert=/etc/pki/rds/${var.region}-bundle.pem"
 }
 
+output "db_app_username" {
+  description = "アプリ専用の DB ユーザー名（パスワードは入っていない）"
+  value       = local.db_app_username
+}
+
 output "outsider_public_ip" {
   description = "部外者役の公開の IP（作っていないときは空）"
   value       = one(aws_instance.outsider[*].public_ip)
