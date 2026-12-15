@@ -19,3 +19,19 @@ output "ssh_command" {
   description = "SSH で入るコマンド"
   value       = "ssh -i ~/.ssh/taskboard-aws ec2-user@${aws_instance.app.public_ip}"
 }
+
+output "db_endpoint" {
+  description = "RDS のホスト名（VPC の中からだけ使える）"
+  value       = aws_db_instance.main.address
+}
+
+# 次の段階でアプリに渡す接続先。verify-full は、暗号化に加えて相手が本物の RDS かも確かめる
+output "jdbc_url" {
+  description = "Spring Boot の SPRING_DATASOURCE_URL に使う値（パスワードは入っていない）"
+  value       = "jdbc:postgresql://${aws_db_instance.main.address}:5432/${local.db_name}?sslmode=verify-full&sslrootcert=/etc/pki/rds/${var.region}-bundle.pem"
+}
+
+output "outsider_public_ip" {
+  description = "部外者役の公開の IP（作っていないときは空）"
+  value       = one(aws_instance.outsider[*].public_ip)
+}

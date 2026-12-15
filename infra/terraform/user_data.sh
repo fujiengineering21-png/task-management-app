@@ -24,7 +24,15 @@ dnf install -y \
   java-25-amazon-corretto-devel \
   nodejs22 nodejs22-npm \
   nginx \
+  postgresql17 \
   unzip zip tar gzip xz bzip2
 
-# 3. Nginx を起動し、サーバーを起動し直しても動くようにする
+# 3. RDS が本物かを確かめるための証明書（AWS の公式の配布場所から）
+install -d -m 755 /etc/pki/rds
+curl -fsSL --retry 5 \
+  -o /etc/pki/rds/${region}-bundle.pem \
+  https://truststore.pki.rds.amazonaws.com/${region}/${region}-bundle.pem
+chmod 644 /etc/pki/rds/${region}-bundle.pem
+
+# 4. Nginx を起動し、サーバーを起動し直しても動くようにする
 systemctl enable --now nginx

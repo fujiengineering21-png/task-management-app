@@ -43,3 +43,21 @@ variable "auto_stop_minutes" {
   type        = number
   default     = 180
 }
+
+variable "db_instance_class" {
+  description = "RDS の大きさ"
+  type        = string
+  default     = "db.t4g.micro"
+}
+
+variable "db_password_version" {
+  description = "データベースのパスワードを作り直したいときに、1 増やす"
+  type        = number
+  default     = 1
+}
+
+variable "enable_outsider_test" {
+  description = "部外者役の EC2 を作るか。接続テストのときだけ true にする"
+  type        = bool
+  default     = false
+}
