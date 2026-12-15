@@ -6,6 +6,10 @@ locals {
   db_username           = "taskboard_admin"
   db_azs                = ["${var.region}a", "${var.region}c"] # RDS は2か所以上のサブネットが必要
   db_password_parameter = "/taskboard/db/master-password"
+
+  # アプリ専用のユーザー（管理者は使わない）。作るのは RDS の中（infra/deploy 側の手順）
+  db_app_username           = "taskboard_app"
+  db_app_password_parameter = "/taskboard/db/app-password"
 }
 
 # --- ネットワーク ---
@@ -88,6 +92,22 @@ resource "aws_ssm_parameter" "db_password" {
 # 自動で作る値は実行のたびに変わるので、直接渡すと、片方だけ書き込んだとき（RDS の作成失敗や作り直し）にずれる
 ephemeral "aws_ssm_parameter" "db_password" {
   arn = aws_ssm_parameter.db_password.arn
+}
+
+# アプリ専用ユーザーのパスワード。管理者のものと同じやり方で、自動で作り、記録（state）に残さない。
+# RDS の中のユーザーに設定するのは、サーバーの中で、この項目から読んだ値（手順は別）
+ephemeral "random_password" "db_app" {
+  length  = 32
+  special = false
+}
+
+resource "aws_ssm_parameter" "db_app_password" {
+  name        = local.db_app_password_parameter
+  description = "TaskBoard app DB user password"
+  type        = "SecureString"
+
+  value_wo         = ephemeral.random_password.db_app.result
+  value_wo_version = var.db_app_password_version
 }
 
 # --- データベース本体 ---

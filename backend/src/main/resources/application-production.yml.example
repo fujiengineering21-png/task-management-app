@@ -1,0 +1,13 @@
+# 本番用（AWS）の設定の見本。これを写して application-production.yml を作る（そちらは GitHub に上げない）。
+#   作り方：<RDSのホスト名> を、infra/terraform で `terraform output -raw db_endpoint` の値に置き換える
+#   使い方：サーバーで環境変数 SPRING_PROFILES_ACTIVE=production を付けて起動すると、application.properties より優先して読まれる
+#
+# パスワードは、このファイルにも書かない。
+#   サーバーの起動用スクリプト（infra/deploy/start.sh）が SSM から読み、環境変数 TASKBOARD_DB_PASSWORD に入れる。
+#   環境変数が無いときは、起動に失敗する（間違って空のパスワードでつながないように）。
+spring:
+  datasource:
+    # verify-full：暗号化に加えて、相手が本物の RDS かを AWS の証明書で確かめる
+    url: jdbc:postgresql://<RDSのホスト名>:5432/taskboard?sslmode=verify-full&sslrootcert=/etc/pki/rds/ap-northeast-1-bundle.pem
+    username: taskboard_app
+    password: ${TASKBOARD_DB_PASSWORD}

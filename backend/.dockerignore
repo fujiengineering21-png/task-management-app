@@ -5,6 +5,7 @@ out/
 # 秘密の設定は入れない
 **/.env
 **/.env.*
+**/application-production.yml
 # Mac が作る余分なファイル
 **/._*
 **/.DS_Store

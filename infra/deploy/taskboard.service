@@ -1,0 +1,35 @@
+# TaskBoard の API サーバー。サーバーの /etc/systemd/system/taskboard.service に置く。
+# 起動：systemctl start taskboard ／ 状態：systemctl status taskboard ／ 記録：journalctl -u taskboard
+[Unit]
+Description=TaskBoard API (Spring Boot)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=taskboard
+Group=taskboard
+# application.properties の ../.env などの「相対の場所」は、ここを基準に探す（無くてよい）
+WorkingDirectory=/opt/taskboard
+# 接続先などの設定。パスワードは入っていない（パスワードは start.sh が SSM から読む）
+EnvironmentFile=/etc/taskboard/app.env
+ExecStart=/opt/taskboard/bin/start.sh
+
+# 落ちたら10秒後に自動で起動し直す（手動で止めたときは起動し直さない）
+Restart=on-failure
+RestartSec=10
+# 1GB のサーバーでは起動に時間がかかることがある
+TimeoutStartSec=180
+# Java は、止められたとき 143 で終わるのが普通
+SuccessExitStatus=143
+
+# 権限を絞る（アプリが乗っ取られても、できることを減らす）
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target
