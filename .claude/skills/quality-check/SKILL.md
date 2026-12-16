@@ -127,9 +127,9 @@ disallowed-tools: Edit Write NotebookEdit Agent
 6. コードやログを外のサービスへ送らない。
    `gh`・`curl`・Web の検索や取得・
    メールやチャットの道具は使わない。
-   例外は、7章の AWS の「読むだけ」の
-   問い合わせ（`describe-` で始まる
-   コマンド）だけ。AWS の資源を作る・
+   例外は、7章と10章の AWS の「読むだけ」の
+   問い合わせ（`describe-` と `list-` で
+   始まるコマンド）だけ。AWS の資源を作る・
    変える・止める・消すコマンドは使わない。
    Terraform は `fmt -check` と
    `validate` だけ。`init`・`plan`・
@@ -199,21 +199,7 @@ uptime
   ファイルがなければ「読めなかった」と書く。
 
 ```bash
-python3 -I - <<'PY'
-import csv, glob, xml.etree.ElementTree as ET
-tests = failed = skipped = 0
-for path in sorted(glob.glob('backend/build/test-results/test/*.xml')):
-    root = ET.parse(path).getroot()
-    tests += int(root.get('tests'))
-    failed += int(root.get('failures')) + int(root.get('errors'))
-    skipped += int(root.get('skipped'))
-print('テスト', tests, '失敗', failed, '飛ばした', skipped)
-rows = list(csv.DictReader(open('backend/build/reports/jacoco/test/jacocoTestReport.csv')))
-for kind in ('LINE', 'BRANCH'):
-    covered = sum(int(r[kind + '_COVERED']) for r in rows)
-    missed = sum(int(r[kind + '_MISSED']) for r in rows)
-    print(kind, covered, '/', covered + missed)
-PY
+python3 -I .claude/skills/quality-check/scripts/count_backend_results.py
 ```
 
 - 画面は、`npm run check` の出力に
@@ -701,6 +687,26 @@ grep -nE '^\s*[a-z_]+\s*=' infra/terraform/terraform.tfvars.example | sed -E 's/
 両方示す。資料とコードのどちらを直すかは、
 提案だけする。
 
+## 10. 消さないための点検
+
+`terraform destroy` 1回でデータが戻らなくなる作りでないかを見る（講義21章の事故への備え）。直さない。
+
+| 点検 | 守れている状態 |
+|---|---|
+| 10-1 削除の保護 | RDS の `deletion_protection = true`（AWS でも有効）。`prevent_destroy` もあれば、さらに強い |
+| 10-2 最後のスナップショット | `skip_final_snapshot = false` と `final_snapshot_identifier` がある。`delete_automated_backups = false` なら自動バックアップも残る |
+| 10-3 Terraform の外のバックアップ | 手で取ったスナップショットか AWS Backup が、tfstate の外にある（destroy で一緒に消えない） |
+
+リポジトリの直下で、このファイルを実行する（中身：`.claude/skills/quality-check/scripts/check_destroy_guard.py`）。
+
+```bash
+python3 -I .claude/skills/quality-check/scripts/check_destroy_guard.py
+```
+
+- RDS がないとき（消したあと）は、コードで判定し、AWS は「資源なし」と書く。
+- わざと消せる設定（学習用で費用を抑えるため、など）でも、指摘は出し「わざと」と添える。
+- 柵（`.claude/settings.json` の `ask` と `.claude/hooks/destroy-guard.py`）があるかも見る。
+
 ## 判定の基準
 
 | 判定 | 条件 |
@@ -739,6 +745,8 @@ grep -nE '^\s*[a-z_]+\s*=' infra/terraform/terraform.tfvars.example | sed -E 's/
 | 中 | 送っていないファイルに IP などが入っている。資料の手順どおりにやると失敗する（コマンド・変数の名前の違い）。案内したファイルが見つからない |
 | 低 | EC2 の番号（`i-...`）が書いてある。使い終わった `*.tfplan` が残っている。出口の「全部許可」。古い説明が残っている。書き方（`fmt`）のずれ |
 
+10章の重さ：10-1〜10-3 が3つとも欠けている（destroy 1回でデータが戻らない）は「高」。1つか2つ欠けているか、柵がないは「中」。
+
 ## 反対意見の決まり
 
 - 報告に「反対意見」の章を必ず作り、
@@ -769,7 +777,8 @@ grep -nE '^\s*[a-z_]+\s*=' infra/terraform/terraform.tfvars.example | sed -E 's/
    実際／決まりと合っているか）
 5. 秘密と IP（8章）：種類ごとの件数と
    場所（値は伏せ字のまま。GitHub に
-   送り済みかも書く）
+   送り済みかも書く）。消さないための守り
+   （10章）：10-1〜10-3 と柵の表
 6. 指摘（重大・高・中・低の順）
    - 場所
    - どんな操作で何が起きるか
