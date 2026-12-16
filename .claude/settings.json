@@ -85,6 +85,21 @@
       "Bash(rtk vitest *)",
       "Bash(python3 *)"
     ],
+    "ask": [
+      "Bash(terraform destroy*)",
+      "Bash(terraform apply*)",
+      "Bash(terraform -chdir=* destroy*)",
+      "Bash(terraform -chdir=* apply*)",
+      "Bash(rtk terraform destroy*)",
+      "Bash(rtk terraform apply*)",
+      "Bash(aws rds delete-db-*)",
+      "Bash(aws rds modify-db-instance * --no-deletion-protection*)",
+      "Bash(aws ec2 delete-snapshot*)",
+      "Bash(aws backup delete-*)",
+      "Bash(rtk aws rds delete-db-*)",
+      "Bash(rtk aws ec2 delete-snapshot*)",
+      "Bash(rtk aws backup delete-*)"
+    ],
     "deny": [
       "Bash(rm *)",
       "Bash(rmdir *)",
@@ -178,6 +193,19 @@
       "Bash(*-Dserver.port*)",
       "Bash(*SERVER_PORT=*)",
       "Bash(*TASKBOARD_DB_PORT=*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/destroy-guard.py\""
+          }
+        ]
+      }
     ]
   }
 }
