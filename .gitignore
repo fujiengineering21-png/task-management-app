@@ -20,3 +20,10 @@ crash.log
 # 本番用の設定（接続先の RDS など）。GitHub には上げない（見本の .example だけを上げる）
 # パスワードはこのファイルにも書かない（${TASKBOARD_DB_PASSWORD} で環境変数から読む）
 backend/src/main/resources/application-production.yml
+
+# 鍵のファイル（SSH の秘密鍵・証明書の鍵）。リポジトリに置いても GitHub には上げない
+# 鍵はふだん ~/.ssh に置く。これは間違って置いたときの守り
+*.pem
+id_rsa*
+id_ed25519*
+id_ecdsa*
