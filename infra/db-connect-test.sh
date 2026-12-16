@@ -78,7 +78,8 @@ app)
   fi
   unset PGPASSWORD
 
-  # このサーバーの権限は1項目だけ。ほかの項目は読めないはず
+  # このサーバーが読めるのは、DB のパスワードの項目だけ（ふだんはアプリ用の1項目。
+  # allow_admin_password_read = true の間は、管理者用も入れて2項目）。ほかの項目は読めないはず
   if result=$(aws ssm get-parameter --region "$region" \
     --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 2>&1 >/dev/null); then
     ng "許可していない項目まで読めた"

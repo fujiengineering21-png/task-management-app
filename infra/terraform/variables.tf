@@ -1,3 +1,9 @@
+# 地域を変えるときは、この変数のほかに、次の場所に直接書いてある ap-northeast-1 も合わせる
+# （スクリプトは、環境変数 AWS_REGION か引数で上書きもできる）：
+#   infra/deploy/server-setup.sh・infra/deploy/create-app-db-user.sh … AWS_REGION の初期値
+#   infra/db-connect-test.sh … 3つ目の引数（リージョン）の初期値
+#   backend/src/main/resources/application-production.yml.example … RDS の証明書のファイル名
+#   （user_data.sh は、この変数を受け取るので合わせなくてよい）
 variable "region" {
   description = "作る場所（東京）"
   type        = string
