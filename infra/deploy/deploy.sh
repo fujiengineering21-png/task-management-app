@@ -10,6 +10,20 @@
 #   ・JAVA_HOME（Java 25）と npm（Node 22）が使える
 #   ・SSH の指紋を ~/.ssh/known_hosts_taskboard に記録してある（別名 taskboard-ec2。IP が変わっても照合できる）
 #
+# SSH の指紋の記録（EC2 を作ったあと、最初に1回だけ。README 9.3 の順番2より前に行う）：
+#   1. 指紋を2か所から取り、同じかを見る（接続先が本物かの確認）
+#        aws ec2 get-console-output --instance-id <インスタンスID> --latest --output text \
+#          | sed -n '/BEGIN SSH HOST KEY FINGERPRINTS/,/END SSH HOST KEY FINGERPRINTS/p'
+#        ssh-keyscan -t ed25519 <EC2のIP> 2>/dev/null | ssh-keygen -lf -
+#      ED25519 の行の指紋（SHA256:...）が同じなら本物。
+#      起動の記録に指紋が出るのは、作った直後の最初の起動だけのことがある。出なければ、記録せずに止まる
+#   2. 同じなら、別名 taskboard-ec2 で記録する（この1回だけ、知らない指紋を受け入れる）
+#        ssh -i ~/.ssh/taskboard-aws -o IdentitiesOnly=yes \
+#          -o UserKnownHostsFile=$HOME/.ssh/known_hosts_taskboard -o HostKeyAlias=taskboard-ec2 \
+#          -o StrictHostKeyChecking=accept-new ec2-user@<EC2のIP> true
+#   EC2 を作り直したときは指紋が変わるので、古い記録を消してから 1 からやり直す：
+#        ssh-keygen -R taskboard-ec2 -f ~/.ssh/known_hosts_taskboard
+#
 # 版ごとのフォルダ（/opt/taskboard/releases/<版>、/var/www/taskboard/releases/<版>）に置き、
 # 「current」の向きを変えて切り替える。新しい版が起動しなければ、自動で前の版に戻す。
 # パスワードは扱わない（サーバーの start.sh が SSM から読む）。

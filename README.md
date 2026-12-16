@@ -213,7 +213,7 @@ flowchart LR
 | RDS | データベース。公開の住所を持たず、EC2 からだけ接続できる | `infra/terraform/rds.tf` |
 | SSM パラメータストア | データベースのパスワードを、暗号化して保管する | `infra/terraform/rds.tf`・`iam.tf` |
 | 権限（IAM） | EC2 が読めるのは、アプリ用のパスワード1つだけ | `infra/terraform/iam.tf` |
-| 設定の項目と初期値 | 大きさ・自動停止までの時間・切り替えなど | `infra/terraform/variables.tf`、`terraform.tfvars.example` |
+| 設定の項目と初期値 | 大きさ・自動停止までの時間・切り替えなど。地域（東京）を変えるときに合わせる場所も、`variables.tf` の `region` の上に書いてある | `infra/terraform/variables.tf`、`terraform.tfvars.example` |
 | apply のあとに出る情報 | 接続先・SSH のコマンドなど | `infra/terraform/outputs.tf` |
 
 **守りの考え方**（1つ間違えても、次で止まるように重ねる）
@@ -227,7 +227,7 @@ flowchart LR
 - パスワードは **SSM パラメータストアにだけ** 置きます。Terraform が自動で作り、Terraform の記録（state）にも残りません。
 - APIサーバーは、起動するときに SSM から読み、**環境変数** `TASKBOARD_DB_PASSWORD` で受け取ります（`infra/deploy/start.sh`）。ファイルにもコマンドの引数にも書きません。
 - 本番用の設定 `backend/src/main/resources/application-production.yml` は、**GitHub に上げません**（`.gitignore` で除外）。見本の `application-production.yml.example` を写して作ります。パスワードの欄には値を書かず、`${TASKBOARD_DB_PASSWORD}` だけを書きます。
-- アプリはアプリ専用の DB ユーザーでつなぎます。管理者のパスワードは、EC2 からはふだん読めません（管理の作業のときだけ、`iam.tf` の切り替えで一時的に許す）。
+- アプリはアプリ専用の DB ユーザーでつなぎます。管理者のパスワードは、EC2 からはふだん読めません（管理の作業のときだけ、変数 `allow_admin_password_read` を `true` にして apply し、一時的に許す。`iam.tf` は書き換えない）。
 
 ### 9.3 デプロイのやり方
 
@@ -237,12 +237,13 @@ flowchart LR
 | 順番 | やること | 使うもの |
 |---|---|---|
 | 1 | AWS の資源を作る（初回だけ） | `infra/terraform/` で `terraform init` → `terraform plan` → `terraform apply`。自分の IP などは `terraform.tfvars`（見本は `.example`。GitHub に上げない） |
-| 2 | アプリ専用の DB ユーザーを作る（初回だけ） | `infra/deploy/create-app-db-user.sh`（使い方はファイルの先頭）。前後で `iam.tf` の切り替えを入れて・戻して apply する |
+| 2 | アプリ専用の DB ユーザーを作る（初回だけ） | `infra/deploy/create-app-db-user.sh`（使い方はファイルの先頭）。前に変数 `allow_admin_password_read` を `true` にして apply し、終わったら `false` に戻して apply する |
 | 3 | サーバーの中を準備する（初回だけ） | `infra/deploy/server-setup.sh`（swap・実行用ユーザー・systemd・Nginx。何度流しても同じ結果。`--undo` で元に戻す） |
 | 4 | 本番用の設定を作る（初回だけ） | `application-production.yml.example` を写して `application-production.yml` を作り、接続先を `terraform output` の値に置き換える |
 | 5 | 新しい版を載せる（毎回） | `bash infra/deploy/deploy.sh <EC2のIP>`。手元で組み立てて送り、切り替えて起動する |
 | 6 | 前の版に戻す（必要なとき） | `bash infra/deploy/deploy.sh <EC2のIP> --rollback` |
 
+- 順番2より前（EC2 を作ったあと、最初に SSH するとき）に、SSH の指紋を記録します。やり方は `infra/deploy/deploy.sh` の先頭にあります。EC2 を作り直したときも、記録し直します。
 - `deploy.sh` は、`backend/`・`frontend/` にコミットしていない変更があると止まります（どの版を送ったか、コミットで分かるようにするため）。
 - 新しい版が起動しなければ、自動で前の版に戻ります。
 - データベースへの接続の確かめ方は `infra/db-connect-test.sh` にあります。

@@ -1,11 +1,14 @@
 #!/bin/bash
 # EC2 の中の準備。何度流しても、同じ結果になる（すでにあるものは作り直さない）。
 #
-# 使い方（Mac から）：
-#   scp -r infra/deploy ec2-user@<EC2のIP>:/tmp/taskboard-deploy        # ファイルを送る（秘密は入っていない）
-#   ssh ec2-user@<EC2のIP> 'sudo bash /tmp/taskboard-deploy/server-setup.sh'
+# 使い方（Mac から。鍵と指紋の指定は deploy.sh と同じ。指紋の記録のしかたは deploy.sh の先頭）：
+#   opts=(-i ~/.ssh/taskboard-aws -o IdentitiesOnly=yes
+#         -o UserKnownHostsFile=$HOME/.ssh/known_hosts_taskboard -o HostKeyAlias=taskboard-ec2
+#         -o StrictHostKeyChecking=yes)
+#   scp "${opts[@]}" -r infra/deploy ec2-user@<EC2のIP>:/tmp/taskboard-deploy   # ファイルを送る（秘密は入っていない）
+#   ssh "${opts[@]}" ec2-user@<EC2のIP> 'sudo bash /tmp/taskboard-deploy/server-setup.sh'
 # 元に戻すとき：
-#   ssh ec2-user@<EC2のIP> 'sudo bash /tmp/taskboard-deploy/server-setup.sh --undo'
+#   ssh "${opts[@]}" ec2-user@<EC2のIP> 'sudo bash /tmp/taskboard-deploy/server-setup.sh --undo'
 #
 # やること：①swap 1GB ②実行用ユーザー taskboard ③フォルダ ④設定ファイル（パスワードなし）
 #           ⑤起動用スクリプトと systemd ⑥画面の仮のページ ⑦Nginx の設定（検査が通ったときだけ反映）
