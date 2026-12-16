@@ -9,7 +9,9 @@
 import os, re, subprocess
 from urllib.parse import unquote
 
-tracked = set(subprocess.run(['git', 'ls-files'], capture_output=True, text=True).stdout.splitlines())
+# -z：ファイル名を \0 で区切る。日本語の名前も記号の形にならず、そのまま出る
+tracked = set(f for f in subprocess.run(['git', 'ls-files', '-z'], capture_output=True,
+                                        text=True).stdout.split('\0') if f)
 tracked_dirs = set()
 for t in tracked:
     parts = t.split('/')
