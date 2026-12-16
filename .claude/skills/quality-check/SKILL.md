@@ -8,7 +8,11 @@ description: >-
   作った役とは別の疑う役（AI-B）が、
   点検コマンドの実行、隠されたエラー、
   React と Spring Boot のアンチパターン、
-  資料との食い違いを調べて報告する。
+  資料との食い違い、
+  AWS のファイアウォール（セキュリティ
+  グループ）で開いているポート、
+  パスワードや IP がファイルや Git に
+  入っていないかを調べて報告する。
   報告だけで、直さない。
 context: fork
 agent: general-purpose
@@ -46,6 +50,12 @@ disallowed-tools: Edit Write NotebookEdit Agent
 **差分の範囲で、3つとも空なら判定しない。**
 点検も実行せず、「差分がないので判定
 できません」と書いて終わる。
+
+補足で章を指定されたとき（例：「7〜9章
+だけ」）は、その章だけを行う。
+判定には「（7〜9章だけの判定）」と書き、
+行わなかった章は「確かめていないこと」に
+書く。行わなかった章を合格扱いにしない。
 
 ## 守る決まり（最優先）
 
@@ -93,6 +103,14 @@ disallowed-tools: Edit Write NotebookEdit Agent
    見えなくなることがある。
 4. `.env` は開かない。
    秘密の文字は表示しない。
+   `terraform.tfvars`・`*.tfstate`・
+   `*.tfplan`・`application-production.yml`
+   も、中身を表示しない（自分の IP や
+   RDS の接続先が入っている）。
+   読むときは、7章・8章の決まった書き方で、
+   件数・長さ・「一致／不一致」だけを出す。
+   見つけた値は、報告でも伏せ字にする
+   （IP は最初の数字だけ。例 `203.x.x.x`）。
 5. アプリのサーバー（API・画面）は
    起動しない。
    サーバーの点検は本物のデータベースを
@@ -109,6 +127,17 @@ disallowed-tools: Edit Write NotebookEdit Agent
 6. コードやログを外のサービスへ送らない。
    `gh`・`curl`・Web の検索や取得・
    メールやチャットの道具は使わない。
+   例外は、7章の AWS の「読むだけ」の
+   問い合わせ（`describe-` で始まる
+   コマンド）だけ。AWS の資源を作る・
+   変える・止める・消すコマンドは使わない。
+   Terraform は `fmt -check` と
+   `validate` だけ。`init`・`plan`・
+   `apply`・`destroy`・`import`・
+   `state`・`refresh` は使わない
+   （AWS に問い合わせたり、記録の
+   ファイルを書き換えたりするため）。
+   EC2 に SSH で入らない。
 7. 記録のファイルも作らない（メモ・
    ログ・レポートなど）。
    結果は返事として返すだけ。
@@ -368,6 +397,310 @@ API設計・DB設計・非機能要件・
 - `docs/レビュー結果.md` があれば、
   前からの指摘には「既知」と書く
 
+## 7. ファイアウォールで、不要なポートが開いていないか
+
+AWS のファイアウォール（セキュリティ
+グループ）は、「どの番号の入口（ポート）を、
+誰に開けるか」の設定。開けすぎると、
+知らない人がサーバーに入ろうとできる。
+コード（Terraform）と、AWS の実際の設定の
+両方で確かめる。
+
+決まりのとおりの状態。
+
+| 入口 | 開けてよい相手 |
+|---|---|
+| 22番（SSH） | 自分の IP だけ（`/32`） |
+| 80番（画面） | 自分の IP だけ（`/32`） |
+| 5432番（データベース） | アプリの EC2 のファイアウォールだけ（IP では指定しない） |
+| 8080番（API の直接の入口） | 開けない（Nginx を通してだけ届く） |
+| それ以外 | 開けない |
+
+### 7-1. コードを見る
+
+```bash
+grep -nE 'resource "aws_(security_group|vpc_security_group_(ingress|egress)_rule|security_group_rule)"|^\s*(ingress|egress)\s*\{|cidr_(ipv4|ipv6|blocks)|referenced_security_group_id|from_port|to_port|ip_protocol|count\s*=|publicly_accessible|storage_encrypted' infra/terraform/*.tf
+grep -nA9 'variable "my_ip_cidr"' infra/terraform/variables.tf
+```
+
+- 上の表と比べる。
+- 全世界に開ける指定（`0.0.0.0/0`、
+  `::/0`）が、入口（ingress）にないか。
+- 全部の種類の通信を許す指定
+  （`ip_protocol = "-1"`）が、入口にないか。
+- 番号の範囲が広すぎないか
+  （`from_port` と `to_port` が違う所）。
+- 自分の IP の変数が、1台だけ（`/32`）に
+  制限されているか（validation）。
+- テスト用の `outsider_test.tf` が、
+  ふだんは作られない（`count` が 0）か。
+- RDS が `publicly_accessible = false` で、
+  `storage_encrypted = true` か。
+- 出口（egress）の「全部許可」は、
+  ソフトのダウンロードのための既知の設定。
+  指摘するときは「低」。
+
+書き方と文法の確認（どちらもファイルを
+書き換えない）。`.terraform/` がなければ
+`validate` は「実行できなかった」と書く
+（`init` はしない）。
+
+```bash
+/opt/homebrew/bin/terraform -chdir=infra/terraform fmt -check -recursive; echo "fmt の終了コード: $?"
+/opt/homebrew/bin/terraform -chdir=infra/terraform validate -no-color; echo "validate の終了コード: $?"
+```
+
+### 7-2. AWS の実際の設定を見る（読むだけ）
+
+誰かが AWS の画面から手で入口を開けても、
+コードを見るだけでは気づけない。
+実際の設定を、IP を伏せて表にする。
+
+- AWS への問い合わせは、Python の中から
+  行う（出力を縮めるツール RTK を通さない
+  ため。決まり3の `command git` と同じ理由）。
+- 自分の IP は表示しない。
+  `terraform.tfvars` の値と同じかを
+  「一致／不一致」で出すだけ。
+- エラーの文に入るアカウント番号
+  （12桁）も伏せる。
+- 問い合わせられなかったとき（ログインが
+  切れているなど）は、「実際の設定は
+  確かめられなかった」と書く。
+  コードを見ただけで合格にしない。
+
+リポジトリの直下で、このファイルを実行する
+（中身：`.claude/skills/quality-check/scripts/check_firewall.py`）。
+
+```bash
+python3 -I .claude/skills/quality-check/scripts/check_firewall.py
+```
+
+- `★` の付いた行は、決まりと違う可能性が
+  ある所。1行ずつ、上の表と比べて判断する。
+- コード（7-1）と実際の設定（7-2）で、
+  入口の数・番号・相手が同じかを比べる。
+  違えば「コードと AWS がずれている」。
+- テスト用（`taskboard-outsider`）が
+  残っていれば、それも書く。
+- サーバーの中で 8080 番が `127.0.0.1` だけで
+  待ち受けているかは、SSH しないので
+  確かめられない。「確かめていないこと」に
+  書く。
+
+## 8. パスワードや IP が、ファイルや Git に入っていないか
+
+このリポジトリは**公開**。一度 GitHub に
+送った内容は、あとで消しても、誰かが
+見たかもしれない前提で扱う。
+だから、今のファイルだけでなく、
+**Git の履歴（過去のすべてのコミット）**も
+調べる。
+
+探すもの。
+
+| 種類 | 説明 |
+|---|---|
+| パスワードの値 | `password`・`secret`・`token` のあとに、値がそのまま書かれた行（`${...}` や `$変数` の参照は問題なし） |
+| AWS の鍵 | `AKIA` か `ASIA` で始まる20文字 |
+| 秘密鍵 | `BEGIN` と `PRIVATE KEY` の見出しの行 |
+| IP | `127.0.0.1`・`0.0.0.0`・説明用の例の番号（`192.0.2.x`・`198.51.100.x`・`203.0.113.x`）以外 |
+| AWS のアカウント番号 | 12桁の数字 |
+| RDS・EC2 の住所 | `rds.amazonaws.com`・`compute.amazonaws.com` で終わる名前 |
+| EC2 の番号 | `i-` で始まる17文字（秘密ではないが、公開しない方針） |
+
+### 8-1. 秘密のファイルが Git の対象外か
+
+```bash
+for p in .env .env.local infra/terraform/terraform.tfstate infra/terraform/terraform.tfstate.backup infra/terraform/terraform.tfvars infra/terraform/x.tfplan infra/terraform/.terraform/x backend/src/main/resources/application-production.yml x.pem id_rsa id_ed25519; do
+  if command git check-ignore -q --no-index "$p"; then echo "無視される    $p"; else echo "★無視されない $p"; fi
+done
+echo "--- Git に入っている秘密のファイル（何も出なければ良い）"
+command git ls-files | grep -E '(^|/)\.env(\..+)?$|\.tfstate|\.tfvars$|\.tfplan$|application-production\.yml$|\.pem$|(^|/)id_(rsa|ed25519|ecdsa)$|(^|/)\.terraform/' | grep -v '\.env\.example$'
+```
+
+### 8-2. 今のファイルと、Git の履歴を探す
+
+- Git に入っているファイルと、まだ Git に
+  入れていないファイル（無視の対象を除く）。
+- Git の履歴は、すべてのブランチと、
+  コミットの説明文も含める。
+  見つかったコミットが、もう GitHub に
+  送られているかも出す。
+- 値は伏せ字で出す（最初の2文字と長さ。
+  IP は最初の数字だけ）。
+- `package-lock.json` と
+  `.terraform.lock.hcl` は、指紋の文字が
+  多く、関係のない数字が引っかかるので
+  除く。
+- Git は Python の中から呼ぶ（RTK を
+  通さないため）。
+
+リポジトリの直下で、このファイルを実行する
+（中身：`.claude/skills/quality-check/scripts/check_secrets.py`）。
+
+```bash
+python3 -I .claude/skills/quality-check/scripts/check_secrets.py
+```
+
+### 8-3. Terraform の記録（tfstate）に、パスワードが残っていないか
+
+パスワードは、記録に残らない作り方
+（`ephemeral` と `value_wo`）にしてある。
+欄が空なら正しい。中身は出さず、
+「値あり」と長さだけを出す。
+
+リポジトリの直下で、このファイルを実行する
+（中身：`.claude/skills/quality-check/scripts/check_tfstate.py`）。
+続けて、残っている計画のファイルの名前を出す。
+
+```bash
+python3 -I .claude/skills/quality-check/scripts/check_tfstate.py
+echo "--- 残っている計画のファイル（*.tfplan）の名前"
+ls infra/terraform/*.tfplan 2>/dev/null | xargs -n1 basename
+```
+
+### 8-4. 見つかったものの分け方
+
+- 1件ずつ「秘密が入っている／理由があり
+  問題なし／判断できない」に分ける。
+- 理由があって書いてあるもの（例：確認用に
+  わざと間違えたパスワード
+  `wrong-password-for-test`、値の参照だけを
+  許す点検の命令文）は、「理由があり
+  問題なし」。理由が本当かも確かめる。
+- 場所（ファイル名と行の番号、または
+  コミット番号）と種類だけを書く。
+  値は伏せ字のまま。
+- 「GitHub に送り済み」の秘密は、消すだけ
+  では足りない。鍵やパスワードを作り直す
+  案を出す。
+- `*.tfplan` は Git の対象外だが、
+  中に設定の値が入る。使い終わったものが
+  残っていれば「低」で書く（消すかは
+  ユーザーが決める）。
+
+## 9. AWS の資料とコードがずれていないか
+
+README の9章、`docs/技術スタック.md` の5章、
+`docs/要件定義書.md` の Q31〜Q34 には、
+AWS の構成とデプロイのやり方が書いてある。
+これが、`infra/` のコードと同じことを
+言っているかを確かめる。
+6章（資料と実装の食い違い）の AWS 版。
+
+### 9-1. 案内しているファイルが実在するか
+
+資料に書かれたファイルの名前とリンクを
+全部抜き出し、本当にあるかを確かめる。
+Git になく手元だけにあるもの
+（`application-production.yml` など）は、
+「手元だけ」と分けて出る。
+
+リポジトリの直下で、このファイルを実行する
+（中身：`.claude/skills/quality-check/scripts/check_doc_paths.py`）。
+
+```bash
+python3 -I .claude/skills/quality-check/scripts/check_doc_paths.py
+```
+
+- `★見つからない` は、資料の書き間違いか、
+  ファイルが消えた・名前が変わった所。
+- 「手元だけ」のファイルを、資料が
+  「Git に入っている」ように書いていないか
+  も見る。
+
+### 9-2. 数字と名前が合っているか
+
+| 資料に書いてあること | 比べるコードの場所 |
+|---|---|
+| 開けているポートと相手 | 7章の結果 |
+| サーバーの大きさ（EC2・RDS）、PostgreSQL の版 | `infra/terraform/variables.tf`・`rds.tf` |
+| 地域（東京 = `ap-northeast-1`） | `infra/terraform/variables.tf`・`versions.tf` |
+| 起動から3時間（180分）で自動停止 | `infra/terraform/user_data.sh` |
+| パスワードの置き場所（SSM の名前） | `infra/terraform/rds.tf`・`iam.tf`・`infra/deploy/start.sh` |
+| 変数の名前（`allow_admin_password_read`・`db_app_password_version` など） | `infra/terraform/variables.tf`・`terraform.tfvars.example` |
+| 環境変数の名前（`TASKBOARD_DB_PASSWORD`・`SPRING_PROFILES_ACTIVE` など） | `infra/deploy/start.sh`・`server-setup.sh`・`application-production.yml.example` |
+| Java のメモリ、swap 1GB、書き込み 10KB まで | `infra/deploy/server-setup.sh`・`taskboard.nginx.conf` |
+| デプロイのコマンドと、戻し方（`--rollback`・`--undo`・`--drop`） | 各スクリプトの先頭の使い方と、引数の処理 |
+
+コードの側。
+
+```bash
+grep -nE 'instance_type|instance_class|engine_version|region|default\s*=' infra/terraform/variables.tf infra/terraform/rds.tf infra/terraform/versions.tf | head -n 60
+grep -nE 'sleep|shutdown|poweroff|OnBootSec|OnActiveSec|[0-9]+ *(min|分)' infra/terraform/user_data.sh | head -n 20
+grep -nE '/taskboard/db/' infra/terraform/*.tf infra/deploy/*.sh
+grep -nE 'Xmx|Xms|swap|fallocate|client_max_body_size|server_tokens|proxy_pass|SPRING_PROFILES_ACTIVE|TASKBOARD_DB_PASSWORD|AWS_REGION' infra/deploy/* | head -n 60
+grep -nE '使い方|usage|--rollback|--undo|--drop' infra/deploy/*.sh infra/db-connect-test.sh | head -n 40
+```
+
+資料の側。
+
+```bash
+grep -nE 't3\.micro|t4g|PostgreSQL ?1[0-9]|ap-northeast-1|東京|180|3時間|自動停止|/taskboard/db/|allow_admin_password_read|db_app_password_version|TASKBOARD_DB_PASSWORD|SPRING_PROFILES_ACTIVE|Xmx|swap|10 ?KB|10k|deploy\.sh|--rollback|--undo|--drop|22番|80番|5432|8080' README.md docs/要件定義書.md docs/技術スタック.md | head -n 120
+```
+
+- 1つずつ、資料の行とコードの行を並べて
+  比べる。
+- 費用の数字（1日いくら、など）は、
+  コードに書かれていない。
+  「コードでは確かめられない」と書く。
+
+### 9-3. 古い説明が残っていないか
+
+```bash
+grep -nE 'Render|Neon|Fly\.io|未着手|これから|予定|未定|TODO' README.md CLAUDE.md docs/*.md docs/技術スタック/*.md | head -n 80
+```
+
+- 前の公開先の候補（Render・Neon）が、
+  今の方針のように書かれていないか。
+  「AWS に変えた」と書いた履歴の行は
+  問題なし。
+- 終わったのに「未着手」「これから」の
+  ままの所はないか。
+- あとで作ると決まっている機能は、
+  「未実装（予定）」に分ける（6章と同じ）。
+
+### 9-4. Terraform の変数の見本が、コードと合っているか
+
+```bash
+grep -nE '^variable|^\s*default\s*=' infra/terraform/variables.tf
+grep -nE '^\s*[a-z_]+\s*=' infra/terraform/terraform.tfvars.example | sed -E 's/=.*/= （値は省略）/'
+```
+
+- 既定値（`default`）のない変数が、
+  見本（`terraform.tfvars.example`）に
+  すべて書かれているか。
+- 見本に、もう使っていない変数が
+  残っていないか。
+- 本物の `terraform.tfvars` は開かない。
+
+### 9-5. スクリプトの先頭の説明が、中身と合っているか
+
+`infra/deploy/*.sh` と
+`infra/db-connect-test.sh` の冒頭には、
+使い方・戻し方・注意が書いてある。
+
+- 書かれている引数（`--rollback` など）が、
+  本当に受け付けられるか。
+- 「元に戻せる」と書いた手順が、本当に
+  元に戻すか（作ったものを全部片付けるか）。
+- 「必要な準備」（例：管理者パスワードを
+  読めるように切り替える）が、実際の動きと
+  合っているか。
+
+### 9-6. 分け方
+
+6章と同じく、次の3つに分ける。
+
+- 資料にあるが実装にない
+- 実装にあるが資料にない
+- 内容が違う
+
+資料の該当箇所と、コードのファイル・行を
+両方示す。資料とコードのどちらを直すかは、
+提案だけする。
+
 ## 判定の基準
 
 | 判定 | 条件 |
@@ -376,6 +709,16 @@ API設計・DB設計・非機能要件・
 | 不合格 | 点検（サーバー・画面）が1つでも失敗した |
 | 直してから合格 | 点検は成功。ただし、重大・高の指摘か、エラーを「隠している」所がある |
 | 合格 | 上のどれにも当たらない（中・低の指摘は残ってよい） |
+
+7〜9章だけを行ったとき（「範囲」の補足）。
+サーバー・画面の点検は行わないので、
+「不合格」は使わない。
+
+- AWS に問い合わせられなかった（7-2）、
+  または 8-2 を実行できなかった：
+  「判定できない」
+- 重大・高の指摘がある：「直してから合格」
+- どれにも当たらない：「合格」
 
 指摘の重さ。
 
@@ -386,6 +729,15 @@ API設計・DB設計・非機能要件・
 - 中：特定の条件でだけ問題が起きる。
   放っておくと、あとで困る
 - 低：読みやすさ・好み・小さな改善
+
+7〜9章で見つかる問題の重さ。
+
+| 重さ | 例 |
+|---|---|
+| 重大 | パスワード・AWS の鍵・秘密鍵が、Git の履歴か tfstate に入っている（GitHub に送り済みなら、作り直しが要る）。5432番・8080番が外に開いている。全世界（`0.0.0.0/0`）に入口が開いている |
+| 高 | 自分の IP・アカウント番号・RDS や EC2 の住所が、GitHub に送り済みの履歴に入っている。22番・80番が自分の IP 以外に開いている。コードと AWS の実際の設定がずれている。秘密のファイルが Git の対象外になっていない |
+| 中 | 送っていないファイルに IP などが入っている。資料の手順どおりにやると失敗する（コマンド・変数の名前の違い）。案内したファイルが見つからない |
+| 低 | EC2 の番号（`i-...`）が書いてある。使い終わった `*.tfplan` が残っている。出口の「全部許可」。古い説明が残っている。書き方（`fmt`）のずれ |
 
 ## 反対意見の決まり
 
@@ -412,14 +764,23 @@ API設計・DB設計・非機能要件・
    （サーバーと画面の成否と数字）
 3. エラーを隠していないか
    （見つかった所と、調べた範囲）
-4. 指摘（重大・高・中・低の順）
+4. ファイアウォールとデータベースの公開範囲
+   （7章）：入口ごとの表（コード／AWS の
+   実際／決まりと合っているか）
+5. 秘密と IP（8章）：種類ごとの件数と
+   場所（値は伏せ字のまま。GitHub に
+   送り済みかも書く）
+6. 指摘（重大・高・中・低の順）
    - 場所
    - どんな操作で何が起きるか
    - 直し方の案
    - 確かめた・推測
-5. 資料との食い違い
-6. 反対意見
-7. 確かめていないこと
+7. 資料との食い違い（6章と9章）
+8. 反対意見
+9. 確かめていないこと
+
+章を絞ったときは、行わなかった章の欄に
+「行っていない」と書く（欄は消さない）。
 
 最初と最後の比較（決まり3）で違いが
 あったときは、1の前に書く。
