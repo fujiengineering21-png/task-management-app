@@ -4,6 +4,10 @@
 # - 見る資料：README.md・CLAUDE.md・docs/ の中の .md（Git に入っているもの）。
 # - サーバーの中の場所（/opt/・/etc/・/var/・/usr/）は、infra/ のファイルに
 #   同じ場所が書かれているかで確かめる。
+# - 見つからなくても★を付けないもの（数はまとめに出す）：
+#   例の名前（〇〇 など）、ブランチ名の書き方（feature/ など）、
+#   .gitignore で Git の対象外のもの（作られる出力など）、
+#   場所を省いて書いたもので、リポジトリの中に同じ名前のファイルが本当にあるもの。
 # - Git は Python の中から呼ぶ（出力を縮めるツール RTK を通さないため）。
 # - リポジトリの直下で実行する：python3 -I .claude/skills/quality-check/scripts/check_doc_paths.py
 import os, re, subprocess
@@ -18,6 +22,30 @@ for t in tracked:
     for i in range(1, len(parts)):
         tracked_dirs.add('/'.join(parts[:i]))
 
+# .gitignore が置いてあるフォルダ（frontend/ など）。
+# 資料は「dist/」のように、そのフォルダの中の名前を場所なしで書くことがある
+IGNORE_DIRS = sorted(os.path.dirname(t) for t in tracked
+                     if os.path.basename(t) == '.gitignore' and os.path.dirname(t))
+
+# リポジトリの中に本当にあるファイル（Git の対象外も含む）。大きいフォルダは見ない
+SKIP_WALK = {'.git', 'node_modules', '.terraform', 'build', 'dist', '.gradle', 'coverage'}
+on_disk = set()
+for root, dirs, names in os.walk('.'):
+    dirs[:] = [d for d in dirs if d not in SKIP_WALK]
+    for n in names:
+        on_disk.add(os.path.normpath(os.path.join(root, n)))
+all_files = tracked | on_disk
+
+def is_ignored(path):
+    return subprocess.run(['git', 'check-ignore', '-q', '--no-index', path]).returncode == 0
+
+def ignored_somewhere(p):
+    return any(is_ignored(c) for c in [p] + [d + '/' + p for d in IGNORE_DIRS])
+
+def same_name_file(c):
+    name = c.rstrip('/')
+    return sorted(f for f in all_files if f == name or f.endswith('/' + name))
+
 docs = ['README.md', 'CLAUDE.md'] + sorted(
     t for t in tracked if t.startswith('docs/') and t.endswith('.md'))
 CODE = re.compile(r'`([^`\s]+)`')
@@ -26,6 +54,8 @@ LOOKS_LIKE_PATH = re.compile(
     r'(^|/)[^/]+\.(tf|sh|ya?ml|conf|service|md|example|json|ts|tsx|java|sql'
     r'|properties|gradle|hcl|py|js|css|html)$|/$')
 SERVER = re.compile(r'^/(opt|etc|var|usr)/')
+EXAMPLE = re.compile(r'[〇○◯]')
+BRANCH = re.compile(r'^(feature|fix|bugfix|hotfix|release)/')
 
 infra_text = ''
 for t in sorted(tracked):
@@ -33,6 +63,7 @@ for t in sorted(tracked):
         infra_text += open(t, encoding='utf-8', errors='replace').read()
 
 ok = missing = local_only = server_missing = 0
+skipped = {'例の名前': 0, 'ブランチ名': 0, 'Git の対象外': 0, '場所を省いた名前（同じ名前のファイルあり）': 0}
 for d in docs:
     if not os.path.exists(d):
         continue
@@ -70,6 +101,18 @@ for d in docs:
                 local_only += 1
                 print('手元だけ（Git にない）', f'{d}:{n}', c)
                 continue
+            if EXAMPLE.search(c):
+                skipped['例の名前'] += 1
+                continue
+            if BRANCH.match(c):
+                skipped['ブランチ名'] += 1
+                continue
+            if ignored_somewhere(p) or ignored_somewhere(c):
+                skipped['Git の対象外'] += 1
+                continue
+            if same_name_file(c):
+                skipped['場所を省いた名前（同じ名前のファイルあり）'] += 1
+                continue
             missing += 1
             print('★見つからない', f'{d}:{n}', c)
 
@@ -77,3 +120,4 @@ print('--- まとめ')
 print('見た資料:', len(docs), '個')
 print('あった:', ok, ' 手元だけ:', local_only,
       ' ★見つからない:', missing, ' ★サーバーの場所が infra/ にない:', server_missing)
+print('★を付けなかったもの:', '、'.join(f'{k} {v}' for k, v in skipped.items()))
